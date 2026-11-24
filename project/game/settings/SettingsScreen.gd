@@ -20,21 +20,26 @@ signal quitting
 @onready var LevelID = %LevelID
 
 ## The gamepad half of the control list, added in code rather than to the scene
-## so that the two columns cannot drift out of step. Each row is what you press
-## and what it does; both go through tr(), and a button's own name - A, B, X, Y -
-## is the same in every language.
+## so that the two columns cannot drift out of step. "glyphs" rows draw the
+## buttons, which is the only way to show a thing whose picture depends on the
+## pad in the player's hands; "text" rows name a stick or the d-pad in words.
 const GAMEPAD_CONTROLS := [
-	["PAD_DPAD", "PAD_MOVE"],
-	["A", "PLACE_BRUSH"],
-	["X", "PAD_SECOND_BRUSH"],
-	["Y", "PLACE_NOWATER"],
-	["PAD_SHOULDERS", "CHANGE_BRUSH"],
-	["PAD_TRIGGERS", "PAD_UNDO_REDO"],
-	["PAD_BACK_BUTTON", "TOGGLE_MARKER_MODE"],
-	["B", "BACK"],
-	["PAD_LEFT_STICK", "PAD_PENCIL_TIP"],
-	["A", "PAD_WALL"],
+	{"text": "PAD_DPAD", "what": "PAD_MOVE"},
+	{"glyphs": ["a"], "what": "PLACE_BRUSH"},
+	{"glyphs": ["x"], "what": "PLACE_NOWATER"},
+	{"glyphs": ["y"], "what": "PLACE_BOAT"},
+	{"glyphs": ["lb", "rb"], "what": "CHANGE_BRUSH"},
+	{"glyphs": ["lt", "rt"], "what": "PAD_UNDO_REDO"},
+	{"glyphs": ["back"], "what": "TOGGLE_MARKER_MODE"},
+	{"glyphs": ["b"], "what": "BACK"},
+	{"text": "PAD_LEFT_STICK", "what": "PAD_PENCIL_TIP"},
+	{"glyphs": ["a"], "what": "PAD_WALL"},
 ]
+
+## Both columns give a glyph row this height, so the two stay side by side.
+const GLYPH_ROW_HEIGHT := 110.0
+
+## Where the two columns of the list live, as the scene lays them out.
 const CONTROL_COLUMNS := "Settings/CenterContainer/VBoxContainer/TabContainer/CONTROLS/VBox/Controls/ScrollContainer/HBoxContainer"
 
 var active := false
@@ -75,18 +80,45 @@ func _add_gamepad_controls() -> void:
 	var what: Node = columns.get_child(1)
 	# The keyboard list already has rows called X, Y and B, so the gamepad ones
 	# need a heading to say which is which.
-	_add_control_row(keys, what, "GAMEPAD_CONTROL_LIST", "")
+	_add_control_row(keys, what, _new_key_label("GAMEPAD_CONTROL_LIST"), "", 0.0)
 	for row in GAMEPAD_CONTROLS:
-		_add_control_row(keys, what, row[0], row[1])
+		var cell: Control = _new_key_label(row.get("text", ""))
+		var height := 0.0
+		if row.has("glyphs"):
+			cell = _new_glyph_cell(row.glyphs)
+			height = GLYPH_ROW_HEIGHT
+		_add_control_row(keys, what, cell, row.what, height)
 
 
-func _add_control_row(keys: Node, what: Node, key_text: String, what_text: String) -> void:
-	var key_label := Label.new()
-	key_label.text = key_text
-	key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	keys.add_child(key_label)
+func _new_key_label(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	return label
+
+
+## The buttons themselves, drawn, so they match whichever pad is plugged in.
+func _new_glyph_cell(which: Array) -> Control:
+	var box := HBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_END
+	box.add_theme_constant_override("separation", 12)
+	for button in which:
+		var glyph := GamepadGlyph.new()
+		glyph.glyph = button
+		glyph.always_shown = true
+		glyph.custom_minimum_size = GamepadGlyph.natural_size(button, GLYPH_ROW_HEIGHT)
+		box.add_child(glyph)
+	return box
+
+
+func _add_control_row(keys: Node, what: Node, cell: Control, what_text: String,
+		height: float) -> void:
+	cell.custom_minimum_size.y = maxf(cell.custom_minimum_size.y, height)
+	keys.add_child(cell)
 	var what_label := Label.new()
 	what_label.text = what_text
+	what_label.custom_minimum_size.y = height
+	what_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	what.add_child(what_label)
 
 

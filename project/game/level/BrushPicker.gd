@@ -25,6 +25,15 @@ const MARKER_SIZES = [
 	},
 ]
 const MARKER_COLORS = [Color(1.0,0.416,0.416), Color(0.1,0.2,1.0), Color(1.0,0.95,0.45), Color("#3adc6b")]
+const GLYPH_SIZE := 105.0
+const GLYPH_MARGIN := 10.0
+## Buttons that place a brush without having to select it first, the way the
+## keyboard has W/X/B/N. A places whichever brush is selected, so its glyph
+## follows the selection instead of sitting on one button.
+const BRUSH_GLYPHS := {
+	E.BrushMode.NoWater: "x",
+	E.BrushMode.Boat: "y",
+}
 
 signal brushed_picked(mode : E.BrushMode)
 signal marker_button_toggled(on : bool)
@@ -39,6 +48,10 @@ var active := true
 var marker_color_idx = 0
 var marker_size_idx = 0
 var marker_mode_active = false
+# One glyph per brush button, saying which gamepad button places it.
+var _brush_glyphs := {}
+var _cycle_prev: GamepadGlyph
+var _cycle_next: GamepadGlyph
 
 @onready var Images = {
 	"self": $CenterContainer/HBoxContainer/PanelContainer/Images,
@@ -70,7 +83,85 @@ func _ready():
 	setup(editor_mode, false)
 	for button in E.BrushMode.values():
 		(Buttons[button] as TextureButton).pressed.connect(_on_button_pressed.bind(button))
+	_build_gamepad_glyphs()
 	AnimPlayer.play("startup")
+
+
+## Says on the ruler itself which gamepad button does what, since a player with
+## a pad has no mouse to point at it and no key names to go by.
+func _build_gamepad_glyphs() -> void:
+	if Global.is_mobile:
+		return
+	for brush in Buttons:
+		var button: Control = Buttons[brush]
+		var glyph := _new_glyph(BRUSH_GLYPHS.get(brush, "a"))
+		button.add_child(glyph)
+		glyph.position = button.custom_minimum_size - Vector2.ONE * (GLYPH_SIZE + GLYPH_MARGIN)
+		_brush_glyphs[brush] = glyph
+	_cycle_prev = _new_glyph("lb")
+	_cycle_next = _new_glyph("rb")
+	add_child(_cycle_prev)
+	add_child(_cycle_next)
+	# The counters sit right of the pencil's button, so its glyph goes under it.
+	GamepadGlyph.pin_below(%MarkerButton, "back", 70.0)
+	_update_brush_glyphs()
+
+
+func _new_glyph(which: String) -> GamepadGlyph:
+	var glyph := GamepadGlyph.new()
+	glyph.glyph = which
+	glyph.size = GamepadGlyph.natural_size(which, GLYPH_SIZE)
+	return glyph
+
+
+func _process(_dt: float) -> void:
+	_place_cycle_glyphs()
+
+
+## A shows what the selected brush does, so it moves with the selection; X and Y
+## stay put because they always do the same thing.
+func _update_brush_glyphs() -> void:
+	for brush in _brush_glyphs:
+		var button: TextureButton = Buttons[brush]
+		_brush_glyphs[brush].active = BRUSH_GLYPHS.has(brush) or button.button_pressed
+
+
+## The shoulders step along the brushes, or - with the pencil out - through its
+## colours, so the two arrows sit either side of whatever they are stepping.
+func _place_cycle_glyphs() -> void:
+	if _cycle_prev == null:
+		return
+	var target := _cycle_target()
+	var worth_showing := active and target.size.x > 0.0
+	_cycle_prev.active = worth_showing
+	_cycle_next.active = worth_showing
+	if not worth_showing:
+		return
+	if marker_mode_active:
+		# The colour swatch has the eraser right beside it, so the two arrows go
+		# underneath it rather than over its neighbours.
+		var below := target.end.y + GLYPH_MARGIN
+		var gap := _cycle_prev.size.x + GLYPH_MARGIN
+		_cycle_prev.global_position = Vector2(target.get_center().x - gap, below)
+		_cycle_next.global_position = Vector2(target.get_center().x + GLYPH_MARGIN, below)
+		return
+	var middle := target.get_center().y - GLYPH_SIZE / 2.0
+	_cycle_prev.global_position = Vector2(
+			target.position.x - _cycle_prev.size.x - GLYPH_MARGIN, middle)
+	_cycle_next.global_position = Vector2(target.end.x + GLYPH_MARGIN, middle)
+
+
+## What the shoulders are stepping through right now: the row of brushes, or
+## the pencil's colour.
+func _cycle_target() -> Rect2:
+	if marker_mode_active:
+		return (%MarkerColor as Control).get_global_rect()
+	var row := get_valid_buttons()
+	if row.size() < 2:
+		return Rect2()
+	var first: Control = Buttons[row[0]]
+	var last: Control = Buttons[row[row.size() - 1]]
+	return first.get_global_rect().merge(last.get_global_rect())
 
 
 func _unhandled_input(event):
@@ -122,6 +213,7 @@ func setup(editor_mode_: bool, fast_mode: bool) -> void:
 		Buttons[editor_button].set_visible(not editor_mode)
 	for button in Buttons.keys():
 		Buttons[button].button_pressed = (button == E.BrushMode.Water)
+	_update_brush_glyphs()
 	custom_minimum_size = ButtonsContainer.size
 	if fast_mode:
 		AnimPlayer.advance(AnimPlayer.current_animation_length)
@@ -219,6 +311,7 @@ func _on_button_pressed(mode: E.BrushMode):
 	# Doing radio logic by hand since Godot`s isn`t working for some reason
 	for button in Buttons.keys():
 		Buttons[button].button_pressed = (button == mode)
+	_update_brush_glyphs()
 	brushed_picked.emit(mode)
 
 

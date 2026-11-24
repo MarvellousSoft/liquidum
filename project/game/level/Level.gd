@@ -112,6 +112,10 @@ var recurring_marathon_left := -1
 
 
 func _ready():
+	if not Global.is_mobile:
+		# B leaves the level without the ring having to be on this button, so
+		# say so on the button itself.
+		GamepadGlyph.pin_to(%BackButton, "b")
 	Global.dev_mode_toggled.connect(_on_dev_mode_toggled)
 	Profile.show_timer_changed.connect(_on_show_timer_changed)
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)

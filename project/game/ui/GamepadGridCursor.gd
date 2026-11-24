@@ -22,12 +22,15 @@ extends RefCounted
 
 ## Paints with whatever brush the toolbar has selected, like a left click.
 const PRIMARY_BUTTON := JOY_BUTTON_A
-## What a right click does: mostly removing, and placing noboats.
+## Takes things away: a wall in the editor, a hint off the screen. On a cell it
+## is a brush instead, since pressing A on something already there removes it.
 const SECONDARY_BUTTON := JOY_BUTTON_X
-## Brushes reachable without leaving the one the toolbar has selected, the way
-## the keyboard has W/X/B/N. Only the marking players reach for constantly.
+## Brushes reachable without selecting them first, the way the keyboard has
+## W/X/B/N. The two that get used on nearly every line; the rest, and the
+## editor's own, are reached with the shoulder buttons.
 const QUICK_BRUSHES := {
-	JOY_BUTTON_Y: E.BrushMode.NoWater,
+	JOY_BUTTON_X: E.BrushMode.NoWater,
+	JOY_BUTTON_Y: E.BrushMode.Boat,
 }
 
 var _view: Node
@@ -120,8 +123,6 @@ func _handle_button(event: InputEventJoypadButton) -> bool:
 	if button == PRIMARY_BUTTON:
 		# -1 means "the brush the toolbar has selected"
 		_view.cell_pressed_main_button(row, col, _waters_here(), -1)
-	elif button == SECONDARY_BUTTON:
-		_view.cell_pressed_second_button(row, col, _waters_here())
 	else:
 		_view.cell_pressed_main_button(row, col, _waters_here(), QUICK_BRUSHES[button])
 	return true

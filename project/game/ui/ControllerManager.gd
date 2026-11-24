@@ -19,6 +19,18 @@ extends Node
 ## the top of the screen.
 
 signal device_changed(using_gamepad: bool)
+## The player swapped to a pad whose buttons are drawn differently.
+signal pad_family_changed(family: PadFamily)
+
+## Which set of button pictures to show. A pad that says nothing useful about
+## itself gets the Xbox ones, which are what most games print.
+enum PadFamily { Xbox, PlayStation }
+
+## Words in a pad's reported name that mean its buttons are PlayStation shapes.
+const PLAYSTATION_NAMES := [
+	"playstation", "ps1", "ps2", "ps3", "ps4", "ps5",
+	"dualshock", "dualsense", "sony",
+]
 
 ## Sticks report tiny values at rest; below this a motion event is not the
 ## player reaching for the gamepad.
@@ -107,6 +119,15 @@ var using_gamepad := false:
 			_leave_gamepad_mode()
 		device_changed.emit(using_gamepad)
 
+## Which pictures the on-screen prompts should use. Follows whichever pad the
+## player actually pressed something on.
+var pad_family := PadFamily.Xbox:
+	set(value):
+		if pad_family == value:
+			return
+		pad_family = value
+		pad_family_changed.emit(pad_family)
+
 # Controls whose focus_mode this manager changed, and what it was before, so
 # going back to the mouse restores exactly what the scene asked for.
 var _borrowed_focus: Dictionary = {}
@@ -123,6 +144,25 @@ var _wiring_signature := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_bind_gamepad_buttons()
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	for device in Input.get_connected_joypads():
+		_adopt_device(device)
+
+
+func _on_joy_connection_changed(device: int, connected: bool) -> void:
+	if connected:
+		_adopt_device(device)
+
+
+## Reads the pictures to show off the pad's own name. Godot reports whatever the
+## driver says, so this looks for the words rather than an exact match.
+func _adopt_device(device: int) -> void:
+	var pad_name := Input.get_joy_name(device).to_lower()
+	for word in PLAYSTATION_NAMES:
+		if pad_name.contains(word):
+			pad_family = PadFamily.PlayStation
+			return
+	pad_family = PadFamily.Xbox
 
 
 func _bind_gamepad_buttons() -> void:
@@ -175,9 +215,11 @@ static func read_stick() -> Vector2:
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton:
 		if event.pressed:
+			_adopt_device(event.device)
 			using_gamepad = true
 	elif event is InputEventJoypadMotion:
 		if absf(event.axis_value) >= STICK_DEADZONE:
+			_adopt_device(event.device)
 			using_gamepad = true
 	elif event is InputEventMouseMotion or event is InputEventMouseButton:
 		using_gamepad = false

@@ -521,7 +521,6 @@ LOCKED_PANDORA_TOOLTIP,Play more levels to unlock,Jogue mais níveis para desblo
 GAMEPAD_CONTROL_LIST,With a controller:,Com um controle:,Com um controle:
 PAD_DPAD,D-pad,Direcional,Direcional
 PAD_MOVE,"Move the cursor, and between buttons",Move o cursor e navega entre os botões,Move o cursor e navega entre os botões
-PAD_SECOND_BRUSH,Use the secondary brush,Usa o pincel secundário,Usa o pincel secundário
 PAD_SHOULDERS,LB / RB,LB / RB,LB / RB
 PAD_TRIGGERS,LT / RT,LT / RT,LT / RT
 PAD_UNDO_REDO,Undo / Redo,Desfazer / Refazer,Desfazer / Refazer
