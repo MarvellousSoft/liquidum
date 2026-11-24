@@ -51,14 +51,14 @@ const GAMEPAD_AXIS_BINDINGS := {
 	"redo": JOY_AXIS_TRIGGER_RIGHT,
 }
 
+## Moving the pencil's tip should answer a gentle push, unlike the threshold
+## above, which only asks "has the player picked the gamepad up".
+const STICK_ACTION_DEADZONE := 0.2
+
 ## The pencil needs the left stick to itself: the d-pad has to stay free to
 ## carry the focus ring off the paper and onto the pencil's own buttons. No such
 ## actions exist in project.godot, so they are made here, and reading them
 ## through the InputMap rather than off the axes keeps one deadzone for all of it.
-## Moving the tip should answer a gentle push, unlike the threshold above which
-## only asks "has the player picked the gamepad up".
-const STICK_ACTION_DEADZONE := 0.2
-
 const STICK_ACTIONS := {
 	&"pad_stick_left": [JOY_AXIS_LEFT_X, -1.0],
 	&"pad_stick_right": [JOY_AXIS_LEFT_X, 1.0],
@@ -270,6 +270,12 @@ func _collect(node: Node, layer: int, alpha: float, modal: Node, controls: Array
 		if _should_be_focusable(c):
 			controls.append([c, modal])
 		if c.is_in_group(OPAQUE_GROUP):
+			# It runs its own insides, but may still name a few things in there
+			# the ring should reach - the board does that for its line hints.
+			if c.has_method(&"gamepad_extra_focusables"):
+				for extra in c.gamepad_extra_focusables():
+					if extra.is_visible_in_tree() and _is_reachable(extra):
+						controls.append([extra, modal])
 			return
 	if node.is_in_group(MODAL_GROUP):
 		modal = node

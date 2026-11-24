@@ -53,6 +53,10 @@ func _ready():
 	# a gamepad reaches both by letting the focus ring land on the hint itself,
 	# the way it lands on a button.
 	add_to_group(ControllerManager.FOCUSABLE_GROUP)
+	# Nothing draws a ring around a plain Control, so the hint lights itself up
+	# the same way it does when the mouse is over it.
+	focus_entered.connect(_on_gamepad_focus_changed)
+	focus_exited.connect(_on_gamepad_focus_changed)
 	Profile.dark_mode_toggled.connect(update_dark_mode)
 	Profile.bigger_hints_changed.connect(update_bigger_hint)
 	Profile.hide_unknown_changed.connect(hide_unknown_changed)
@@ -146,6 +150,10 @@ func set_alt_text(new_text : String) -> void:
 	else:
 		ToggleVisibility.show()
 	update_label()
+
+
+func _on_gamepad_focus_changed() -> void:
+	set_highlight(has_focus())
 
 
 func set_highlight(value: bool) -> void:

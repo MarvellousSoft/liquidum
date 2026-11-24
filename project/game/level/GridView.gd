@@ -63,6 +63,9 @@ var is_long_touching := false
 ## _on_cell_mouse_entered the mouse uses, so highlight, hint bars and preview
 ## all behave identically.
 var gamepad_cursor: GamepadGridCursor = null
+# The line hints, which the ring may land on even though the walk stops at the
+# board. Gathered when the hints are built rather than every scan.
+var _gamepad_hints: Array[Control] = []
 
 func _ready():
 	reset()
@@ -93,6 +96,15 @@ func _on_gamepad_focus_exited() -> void:
 		gamepad_cursor.unplace()
 	remove_all_preview()
 	remove_all_highlights()
+
+
+## Clicking a hint fills its line with air, so the ring has to be able to reach
+## one. Everything else inside the board is driven by the cell cursor, which is
+## why ControllerManager stops at the board and asks for these by name.
+func gamepad_extra_focusables() -> Array[Control]:
+	if disabled:
+		return []
+	return _gamepad_hints
 
 
 ## Asked by ControllerManager before it offers the ring: a locked board (startup
@@ -223,6 +235,9 @@ func setup_hints(fast_startup: bool) -> void:
 	HintBars.top.startup(editor_mode, delay + STARTUP_MAX_DELAY*2, fast_startup)
 	HintBars.bottom.startup(editor_mode, delay + STARTUP_MAX_DELAY, fast_startup)
 	HintBars.right.startup(editor_mode, delay + STARTUP_MAX_DELAY*2, fast_startup)
+	_gamepad_hints.clear()
+	for node in find_children("", "Hint", true, false):
+		_gamepad_hints.append(node)
 
 
 func setup_cell_corners() -> void:
