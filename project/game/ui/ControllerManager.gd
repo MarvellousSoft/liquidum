@@ -50,6 +50,22 @@ const GAMEPAD_AXIS_BINDINGS := {
 	"redo": JOY_AXIS_TRIGGER_RIGHT,
 }
 
+## The pencil needs the left stick to itself: the d-pad has to stay free to
+## carry the focus ring off the paper and onto the pencil's own buttons. No such
+## actions exist in project.godot, so they are made here, and reading them
+## through the InputMap rather than off the axes keeps one deadzone for all of it.
+## Moving the tip should answer a gentle push, unlike the threshold above which
+## only asks "has the player picked the gamepad up".
+const STICK_ACTION_DEADZONE := 0.2
+
+const STICK_ACTIONS := {
+	&"pad_stick_left": [JOY_AXIS_LEFT_X, -1.0],
+	&"pad_stick_right": [JOY_AXIS_LEFT_X, 1.0],
+	&"pad_stick_up": [JOY_AXIS_LEFT_Y, -1.0],
+	&"pad_stick_down": [JOY_AXIS_LEFT_Y, 1.0],
+}
+
+
 ## Controls that take the focus ring without being buttons. The board joins this
 ## so that walking off its edge lands on the toolbar, and back.
 const FOCUSABLE_GROUP := &"gamepad_focusable"
@@ -79,6 +95,8 @@ var _borrowed_focus: Dictionary = {}
 # Where the gamepad was last pointing, to come back to it.
 var _last_focused: Control = null
 var _scan_cooldown := 0.0
+# Everything the ring could land on as of the last scan.
+var _reachable: Array[Control] = []
 
 
 func _ready() -> void:
@@ -95,6 +113,14 @@ func _bind_gamepad_buttons() -> void:
 		var event := InputEventJoypadButton.new()
 		event.button_index = button
 		InputMap.action_add_event(action, event)
+	for action in STICK_ACTIONS:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action, STICK_ACTION_DEADZONE)
+		var motion := InputEventJoypadMotion.new()
+		motion.axis = STICK_ACTIONS[action][0]
+		motion.axis_value = STICK_ACTIONS[action][1]
+		InputMap.action_add_event(action, motion)
 	for action in GAMEPAD_AXIS_BINDINGS:
 		var axis: int = GAMEPAD_AXIS_BINDINGS[action]
 		var has_axis := func(e): return e is InputEventJoypadMotion and e.axis == axis
@@ -117,6 +143,12 @@ func _needs_binding(action: StringName, matches: Callable) -> bool:
 		if matches.call(e):
 			return false
 	return true
+
+
+## How far the left stick is pushed, or zero while it rests.
+static func read_stick() -> Vector2:
+	return Input.get_vector(
+		&"pad_stick_left", &"pad_stick_right", &"pad_stick_up", &"pad_stick_down")
 
 
 func _input(event: InputEvent) -> void:
@@ -241,6 +273,7 @@ func refresh_focus_scope() -> void:
 	for c in _borrowed_focus.keys():
 		if not is_instance_valid(c) or not seen.has(c):
 			_restore_focus_mode(c)
+	_reachable = reachable
 
 	var focused := _focused_control()
 	if focused != null and _is_inside(focused, winner):
@@ -266,6 +299,47 @@ func _is_inside(c: Node, ancestor: Node) -> bool:
 			return true
 		at = at.get_parent()
 	return false
+
+
+## Moves the ring one step in a direction, choosing from everything the gamepad
+## may reach. Godot's own search only looks inside the focused control's own
+## branch of the tree, so a control parented straight to a CanvasLayer - the
+## pencil's tip is one - finds nothing there. Returns whether the ring moved.
+func focus_in_direction(from: Control, side: int) -> bool:
+	var origin := from.get_global_rect().get_center()
+	var best: Control = null
+	var best_score := INF
+	for c in _reachable:
+		if c == from or not is_instance_valid(c):
+			continue
+		var delta := c.get_global_rect().get_center() - origin
+		var along := 0.0
+		var across := 0.0
+		match side:
+			SIDE_LEFT:
+				along = -delta.x
+				across = absf(delta.y)
+			SIDE_RIGHT:
+				along = delta.x
+				across = absf(delta.y)
+			SIDE_TOP:
+				along = -delta.y
+				across = absf(delta.x)
+			SIDE_BOTTOM:
+				along = delta.y
+				across = absf(delta.x)
+		if along <= 0.0:
+			continue
+		# Straight ahead beats far off to one side.
+		var score := along + across * 2.0
+		if score < best_score:
+			best_score = score
+			best = c
+	if best == null:
+		return false
+	best.grab_focus()
+	_last_focused = best
+	return true
 
 
 func _focus_best(reachable: Array[Control]) -> void:
