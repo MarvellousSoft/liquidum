@@ -22,7 +22,12 @@ const GAMEPAD_DRAW_BUTTON := JOY_BUTTON_A
 var default_color = Color(1.0,0.416,0.416)
 var default_width = 15
 var current_line
-var active := false
+var active := false:
+	set(value):
+		if active == value:
+			return
+		active = value
+		_hand_pencil_to_gamepad()
 var eraser_mode := false
 var erasing := false
 var cooldown := 0.0
@@ -37,6 +42,20 @@ func _ready() -> void:
 	gamepad_cursor.name = "GamepadCursor"
 	add_child(gamepad_cursor)
 	gamepad_cursor.place_at(_draw_bounds().get_center())
+
+
+## Taking the pencil out should put a gamepad player straight on the paper,
+## rather than leaving the ring on the button they just pressed. Waiting for the
+## next scan is too late: by then the ring has settled somewhere and is left
+## alone, so the scan is asked for now.
+func _hand_pencil_to_gamepad() -> void:
+	if gamepad_cursor == null or not ControllerManager.using_gamepad:
+		return
+	gamepad_cursor.enabled = active and %Lines.visible and not Global.is_mobile
+	ControllerManager.refresh_focus_scope()
+	if active:
+		gamepad_cursor.claim()
+
 
 func _process(dt):
 	if cooldown > 0.0:
@@ -89,6 +108,7 @@ func set_eraser_mode(value : bool):
 
 func set_visibility(status : bool):
 	%Lines.visible = status
+	_hand_pencil_to_gamepad()
 
 
 func clear():

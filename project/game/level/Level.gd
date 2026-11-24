@@ -626,6 +626,14 @@ func win() -> void:
 	await get_tree().create_timer(1.5).timeout
 	
 	ContinueAnim.play("show")
+	if ControllerManager.using_gamepad:
+		# The board is locked now and Continue is what there is left to do, so
+		# the ring should be waiting on it rather than on a dead brush button.
+		# The wait is for the animation to have faded the button in: until it
+		# has, there is nothing on screen to put a ring around.
+		await get_tree().create_timer(0.4).timeout
+		ControllerManager.refresh_focus_scope()
+		%ContinueButton.grab_focus()
 
 func _set_brush_cursor() -> void:
 	if %PaintManager.active:
