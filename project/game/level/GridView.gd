@@ -59,21 +59,57 @@ var current_brush_override := 0
 var pending_long_touch := Vector3i(-1, -1, -1)
 var is_long_touching := false
 
+## Cell cursor for playing with a gamepad. It drives the board through the same
+## _on_cell_mouse_entered the mouse uses, so highlight, hint bars and preview
+## all behave identically.
+var gamepad_cursor: GamepadGridCursor = null
+
 func _ready():
 	reset()
+	gamepad_cursor = GamepadGridCursor.new(self)
 
 func _enter_tree() -> void:
 	Profile.line_info_changed.connect(_on_line_info_changed)
 	Profile.cell_hint_info_changed.connect(update)
+	ControllerManager.device_changed.connect(_on_device_changed)
 
 func _exit_tree() -> void:
 	Profile.line_info_changed.disconnect(_on_line_info_changed)
 	Profile.cell_hint_info_changed.disconnect(update)
+	ControllerManager.device_changed.disconnect(_on_device_changed)
+
+
+func _on_device_changed(using_gamepad: bool) -> void:
+	if using_gamepad:
+		claim_gamepad()
+	else:
+		if gamepad_cursor:
+			gamepad_cursor.unplace()
+		remove_all_highlights()
+
+
+## Gives the board the gamepad: the focus ring leaves the toolbar so the
+## d-pad moves the cell cursor instead of jumping between buttons.
+func claim_gamepad() -> void:
+	if disabled or gamepad_cursor == null or not is_visible_in_tree():
+		return
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused != null:
+		focused.release_focus()
+	gamepad_cursor.place()
+
+
+## True while the board, rather than a button, is listening to the d-pad.
+func gamepad_owns_input() -> bool:
+	return ControllerManager.using_gamepad 		and gamepad_cursor != null and gamepad_cursor.placed 		and not disabled 		and get_viewport().gui_get_focus_owner() == null
 
 func _process(_dt):
 	update_drag_preview()
 
 func _input(event: InputEvent) -> void:
+	if gamepad_owns_input() and gamepad_cursor.handle_input(event):
+		accept_event()
+		return
 	if not disabled and current_brush_override != 0 and not Input.is_key_pressed(current_brush_override):
 		mouse_hold_status = E.MouseDragState.None
 		current_brush_override = 0
