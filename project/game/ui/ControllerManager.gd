@@ -41,6 +41,7 @@ const GAMEPAD_BUTTON_BINDINGS := {
 	"pick_next_brush": JOY_BUTTON_RIGHT_SHOULDER,
 	"pick_prev_brush": JOY_BUTTON_LEFT_SHOULDER,
 	"toggle_marker_mode": JOY_BUTTON_BACK,
+	"skip_splash": JOY_BUTTON_A,
 }
 
 ## Undo and redo live on the triggers: they are the one pair of actions a player
@@ -66,13 +67,30 @@ const STICK_ACTIONS := {
 }
 
 
-## Controls that take the focus ring without being buttons. The board joins this
-## so that walking off its edge lands on the toolbar, and back.
+## Controls that take the focus ring without being buttons: the board, so that
+## walking off its edge lands on the toolbar and back, and a line's hint, which
+## does something when clicked.
 const FOCUSABLE_GROUP := &"gamepad_focusable"
+
+## Controls that run their own show once the ring is on them: the board moves a
+## cell cursor rather than letting the ring land on each cell, and the pencil's
+## tip moves with the stick. Nothing inside them is collected and their
+## neighbours are left unwired, so a direction they do not use falls through to
+## _unhandled_input and is worked out from where they are at that moment.
+const OPAQUE_GROUP := &"gamepad_opaque"
 
 ## While one of these is visible it owns the ring, and nothing outside it can be
 ## reached. Put it on the node whose visibility already means "the dialog is up".
 const MODAL_GROUP := &"gamepad_modal"
+
+## Which way each direction sends the ring.
+const DIRECTIONS := {
+	&"ui_up": SIDE_TOP,
+	&"ui_down": SIDE_BOTTOM,
+	&"ui_left": SIDE_LEFT,
+	&"ui_right": SIDE_RIGHT,
+}
+
 
 ## A screen can name the control the ring should start on, for when tree order
 ## would pick an odd one.
@@ -97,6 +115,9 @@ var _last_focused: Control = null
 var _scan_cooldown := 0.0
 # Everything the ring could land on as of the last scan.
 var _reachable: Array[Control] = []
+# Controls whose focus_neighbor_* this manager wired, and what they were before.
+var _wired: Dictionary = {}
+var _wiring_signature := 0
 
 
 func _ready() -> void:
@@ -177,19 +198,10 @@ func _maybe_leave_text_field() -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Which way each direction sends the ring.
-const DIRECTIONS := {
-	&"ui_up": SIDE_TOP,
-	&"ui_down": SIDE_BOTTOM,
-	&"ui_left": SIDE_LEFT,
-	&"ui_right": SIDE_RIGHT,
-}
-
-
-## Last resort for a direction nothing else wanted. Being in _unhandled_input is
-## the whole point: the board moving its own cursor, a button activating, and
-## Godot's own focus navigation all consume the event before it gets here, so
-## this only runs where the ring would otherwise be stuck.
+## Moving the ring. Being in _unhandled_input is the whole point: the board
+## moving its own cell cursor, and a button activating, consume the event before
+## it gets here. Godot's own navigation runs first and may already have moved the
+## ring; where it did, the event is marked handled and never reaches this.
 func _unhandled_input(event: InputEvent) -> void:
 	if not using_gamepad:
 		return
@@ -213,14 +225,15 @@ func _process(dt: float) -> void:
 	refresh_focus_scope()
 
 
-## True when this control should be reachable with a gamepad. Buttons, plus
-## whatever opted in by group. Sliders and text fields keep whatever the scene
-## gave them, since a focus ring on a label would be noise and a LineEdit
-## already takes focus to type.
+## True when this control is something the gamepad should be able to land on.
+## A TabBar is here because left and right on a focused one switch tabs, which
+## is the only way to reach the settings tabs; a Slider because the volumes are
+## sliders; a LineEdit because a name has to be typed into one. A ring on
+## anything else - a label, a panel - would be noise.
 func _should_be_focusable(c: Control) -> bool:
-	# A TabBar switches tabs on left/right while focused, which is the only way
-	# the settings tabs can be reached without a mouse.
-	return c is BaseButton or c is TabBar or c.is_in_group(FOCUSABLE_GROUP)
+	if c is BaseButton or c is TabBar or c is Slider or c is LineEdit:
+		return true
+	return c.is_in_group(FOCUSABLE_GROUP)
 
 
 ## True when the gamepad could actually land on this control right now.
@@ -256,9 +269,7 @@ func _collect(node: Node, layer: int, alpha: float, modal: Node, controls: Array
 			(c as ScrollContainer).follow_focus = true
 		if _should_be_focusable(c):
 			controls.append([c, modal])
-		if c.is_in_group(FOCUSABLE_GROUP):
-			# It drives its own insides - the board moves a cell cursor rather
-			# than letting the ring land on each cell - so stop here.
+		if c.is_in_group(OPAQUE_GROUP):
 			return
 	if node.is_in_group(MODAL_GROUP):
 		modal = node
@@ -300,6 +311,7 @@ func refresh_focus_scope() -> void:
 		if not is_instance_valid(c) or not seen.has(c):
 			_restore_focus_mode(c)
 	_reachable = reachable
+	_rewire(reachable)
 
 	var focused := _focused_control()
 	if focused != null and _is_inside(focused, winner):
@@ -327,15 +339,72 @@ func _is_inside(c: Node, ancestor: Node) -> bool:
 	return false
 
 
-## Where the ring goes from here in a direction: Godot's own pick, or ours when
-## Godot has nothing, which happens because its search only looks inside the
-## focused control's own branch of the tree. A control parented straight to a
-## CanvasLayer - the pencil's tip, a dialog over a screen - has no branch to
-## look in, and would be a dead end.
+## Godot drives focus navigation from each control's focus_neighbor_* paths, so
+## filling those in is how the ring is told where to go. It is done here instead
+## of leaving Godot to search because the graph then spans the whole screen,
+## CanvasLayers included; Godot's search stays inside one branch of the tree and
+## makes an island of anything in its own layer, such as the pause button.
+##
+## Only redone when the set of reachable controls changes, since a screen's
+## layout holds still between those moments and the search is quadratic.
+func _rewire(reachable: Array[Control]) -> void:
+	var signature := 0
+	for c in reachable:
+		signature = hash([signature, c.get_instance_id()])
+	if signature == _wiring_signature:
+		return
+	_wiring_signature = signature
+	_unwire()
+	for c in reachable:
+		if c.is_in_group(OPAQUE_GROUP):
+			continue
+		_wired[c] = {
+			SIDE_TOP: c.focus_neighbor_top,
+			SIDE_BOTTOM: c.focus_neighbor_bottom,
+			SIDE_LEFT: c.focus_neighbor_left,
+			SIDE_RIGHT: c.focus_neighbor_right,
+		}
+		for side in [SIDE_TOP, SIDE_BOTTOM, SIDE_LEFT, SIDE_RIGHT]:
+			_wire_side(c, side)
+
+
+func _wire_side(c: Control, side: int) -> void:
+	# A path the scene filled in by hand is the author saying where to go.
+	if not (_wired[c][side] as NodePath).is_empty():
+		return
+	var target := _nearest_in_direction(c, side)
+	# Left empty, Godot falls back to its own search, which is no worse.
+	var path: NodePath = NodePath() if target == null else c.get_path_to(target)
+	_set_neighbor(c, side, path)
+
+
+func _set_neighbor(c: Control, side: int, path: NodePath) -> void:
+	match side:
+		SIDE_TOP:
+			c.focus_neighbor_top = path
+		SIDE_BOTTOM:
+			c.focus_neighbor_bottom = path
+		SIDE_LEFT:
+			c.focus_neighbor_left = path
+		SIDE_RIGHT:
+			c.focus_neighbor_right = path
+
+
+func _unwire() -> void:
+	for c in _wired:
+		if not is_instance_valid(c):
+			continue
+		for side in _wired[c]:
+			_set_neighbor(c, side, _wired[c][side])
+	_wired.clear()
+
+
+## Where the ring goes from here in a direction. Godot's own search is not used
+## for this: it only looks inside the focused control's own branch of the tree,
+## which makes an island of anything living in its own CanvasLayer - the pause
+## button, the pencil's tip - and an island is a thing the gamepad cannot reach.
+## Picking from everything the gamepad may reach has no islands by construction.
 func neighbor_in_direction(from: Control, side: int) -> Control:
-	var found := from.find_valid_focus_neighbor(side)
-	if found != null:
-		return found
 	return _nearest_in_direction(from, side)
 
 
@@ -429,6 +498,9 @@ func _enter_gamepad_mode() -> void:
 func _leave_gamepad_mode() -> void:
 	if not Global.is_mobile:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_unwire()
+	_wiring_signature = 0
+	_reachable = []
 	var focused := _focused_control()
 	if focused != null:
 		_last_focused = focused

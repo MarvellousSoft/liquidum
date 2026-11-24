@@ -518,3 +518,14 @@ EXTRA8_NAME,Olympian Odyssey,Odisseia Olímpica,Odisseia Olímpica
 EXTRA9_NAME,Pandora's Passage,Passagem de Pandora,Passagem de Pandora
 HIDDEN_PANDORA_BUTTON,???????,???????,???????
 LOCKED_PANDORA_TOOLTIP,Play more levels to unlock,Jogue mais níveis para desbloquear,Jogue mais níveis para desbloquear
+GAMEPAD_CONTROL_LIST,With a controller:,Com um controle:,Com um controle:
+PAD_DPAD,D-pad,Direcional,Direcional
+PAD_MOVE,"Move the cursor, and between buttons",Move o cursor e navega entre os botões,Move o cursor e navega entre os botões
+PAD_SECOND_BRUSH,Use the secondary brush,Usa o pincel secundário,Usa o pincel secundário
+PAD_SHOULDERS,LB / RB,LB / RB,LB / RB
+PAD_TRIGGERS,LT / RT,LT / RT,LT / RT
+PAD_UNDO_REDO,Undo / Redo,Desfazer / Refazer,Desfazer / Refazer
+PAD_BACK_BUTTON,Back / Select,Back / Select,Back / Select
+PAD_LEFT_STICK,Left stick,Analógico esquerdo,Analógico esquerdo
+PAD_PENCIL_TIP,Move the pencil tip in paint mode,Move a ponta do lápis no modo de pintura,Move a ponta do lápis no modo de pintura
+PAD_WALL,Hold and move to draw a wall (editor),Segure e mova para desenhar uma parede (editor),Segure e mova para desenhar uma parede (editor)

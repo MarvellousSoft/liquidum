@@ -32,6 +32,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	focus_mode = Control.FOCUS_NONE
 	add_to_group(ControllerManager.FOCUSABLE_GROUP)
+	add_to_group(ControllerManager.OPAQUE_GROUP)
 	# Turning the pencil on should put the player straight on the paper.
 	add_to_group(ControllerManager.FIRST_FOCUS_GROUP)
 	# The node stays visible so that ControllerManager can see it and offer it

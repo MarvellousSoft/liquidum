@@ -70,6 +70,7 @@ func _ready():
 	# The board takes the focus ring like a button does, so the d-pad carries the
 	# player between the cells and the toolbar around them with no key to switch.
 	add_to_group(ControllerManager.FOCUSABLE_GROUP)
+	add_to_group(ControllerManager.OPAQUE_GROUP)
 	focus_entered.connect(_on_gamepad_focus_entered)
 	focus_exited.connect(_on_gamepad_focus_exited)
 

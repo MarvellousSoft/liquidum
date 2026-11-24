@@ -19,6 +19,24 @@ signal quitting
 @onready var LevelTitle = %LevelTitle
 @onready var LevelID = %LevelID
 
+## The gamepad half of the control list, added in code rather than to the scene
+## so that the two columns cannot drift out of step. Each row is what you press
+## and what it does; both go through tr(), and a button's own name - A, B, X, Y -
+## is the same in every language.
+const GAMEPAD_CONTROLS := [
+	["PAD_DPAD", "PAD_MOVE"],
+	["A", "PLACE_BRUSH"],
+	["X", "PAD_SECOND_BRUSH"],
+	["Y", "PLACE_NOWATER"],
+	["PAD_SHOULDERS", "CHANGE_BRUSH"],
+	["PAD_TRIGGERS", "PAD_UNDO_REDO"],
+	["PAD_BACK_BUTTON", "TOGGLE_MARKER_MODE"],
+	["B", "BACK"],
+	["PAD_LEFT_STICK", "PAD_PENCIL_TIP"],
+	["A", "PAD_WALL"],
+]
+const CONTROL_COLUMNS := "Settings/CenterContainer/VBoxContainer/TabContainer/CONTROLS/VBox/Controls/ScrollContainer/HBoxContainer"
+
 var active := false
 var is_disabled := false
 
@@ -26,6 +44,7 @@ func _ready():
 	# While the panel is up the gamepad stays inside it, instead of the d-pad
 	# wandering onto the screen it covers.
 	$Settings.add_to_group(ControllerManager.MODAL_GROUP)
+	_add_gamepad_controls()
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)
 	_on_dark_mode_changed(Profile.get_option("dark_mode"))
 	TitleContainer.hide()
@@ -42,6 +61,33 @@ func _ready():
 			%BottomButtonGrid.columns = 2
 			%ProfileButton.show()
 			%CreditsButton.show()
+
+
+## The mobile screen lays the same list out as a single grid, and has no gamepad
+## to describe anyway, so it is left alone.
+func _add_gamepad_controls() -> void:
+	if Global.is_mobile or not has_node(CONTROL_COLUMNS):
+		return
+	var columns := get_node(CONTROL_COLUMNS)
+	if columns.get_child_count() < 2:
+		return
+	var keys: Node = columns.get_child(0)
+	var what: Node = columns.get_child(1)
+	# The keyboard list already has rows called X, Y and B, so the gamepad ones
+	# need a heading to say which is which.
+	_add_control_row(keys, what, "GAMEPAD_CONTROL_LIST", "")
+	for row in GAMEPAD_CONTROLS:
+		_add_control_row(keys, what, row[0], row[1])
+
+
+func _add_control_row(keys: Node, what: Node, key_text: String, what_text: String) -> void:
+	var key_label := Label.new()
+	key_label.text = key_text
+	key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	keys.add_child(key_label)
+	var what_label := Label.new()
+	what_label.text = what_text
+	what.add_child(what_label)
 
 
 func update_remove_ads_button() -> void:
