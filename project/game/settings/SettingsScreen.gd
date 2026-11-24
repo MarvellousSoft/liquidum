@@ -23,6 +23,9 @@ var active := false
 var is_disabled := false
 
 func _ready():
+	# While the panel is up the gamepad stays inside it, instead of the d-pad
+	# wandering onto the screen it covers.
+	$Settings.add_to_group(ControllerManager.MODAL_GROUP)
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)
 	_on_dark_mode_changed(Profile.get_option("dark_mode"))
 	TitleContainer.hide()

@@ -62,6 +62,7 @@ func change_scene(scene: Node, add_to_stack := false) -> void:
 	
 	visible = false
 	active = false
+	ControllerManager.reset_focus_memory()
 	
 	transition_finished.emit()
 

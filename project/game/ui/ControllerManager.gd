@@ -11,6 +11,9 @@ extends Node
 ## out of focus gets it back; when the mouse moves again, they go back to how
 ## the scene author set them and the ring disappears.
 ##
+## A screen in the MODAL_GROUP takes the ring for itself while it is visible, so
+## the d-pad cannot wander from a dialog onto the screen it is covering.
+##
 ## The control that had focus is remembered while the mouse is in charge, so
 ## picking the gamepad back up continues from where it was instead of jumping to
 ## the top of the screen.
@@ -20,6 +23,44 @@ signal device_changed(using_gamepad: bool)
 ## Sticks report tiny values at rest; below this a motion event is not the
 ## player reaching for the gamepad.
 const STICK_DEADZONE := 0.5
+
+## How often the tree is re-scanned for buttons. Menus open, close and animate
+## in, so what is reachable changes without any input happening. Ten times a
+## second is far below anything a player notices and keeps the walk off the
+## frame budget.
+const SCAN_INTERVAL := 0.1
+
+## Gamepad buttons for actions that only had keys. These are registered here
+## rather than in project.godot because the built-in ui_* actions are not
+## persisted by ProjectSettings.save(), and hand-writing their serialised event
+## objects into the file is a good way to corrupt it.
+const GAMEPAD_BUTTON_BINDINGS := {
+	"ui_accept": JOY_BUTTON_A,
+	"ui_cancel": JOY_BUTTON_B,
+	"return": JOY_BUTTON_B,
+	"pick_next_brush": JOY_BUTTON_RIGHT_SHOULDER,
+	"pick_prev_brush": JOY_BUTTON_LEFT_SHOULDER,
+	"toggle_marker_mode": JOY_BUTTON_BACK,
+}
+
+## Undo and redo live on the triggers: they are the one pair of actions a player
+## reaches for as a pair, and the triggers are the one pair of inputs left.
+const GAMEPAD_AXIS_BINDINGS := {
+	"undo": JOY_AXIS_TRIGGER_LEFT,
+	"redo": JOY_AXIS_TRIGGER_RIGHT,
+}
+
+## Controls that take the focus ring without being buttons. The board joins this
+## so that walking off its edge lands on the toolbar, and back.
+const FOCUSABLE_GROUP := &"gamepad_focusable"
+
+## While one of these is visible it owns the ring, and nothing outside it can be
+## reached. Put it on the node whose visibility already means "the dialog is up".
+const MODAL_GROUP := &"gamepad_modal"
+
+## A screen can name the control the ring should start on, for when tree order
+## would pick an odd one.
+const FIRST_FOCUS_GROUP := &"gamepad_focus_first"
 
 var using_gamepad := false:
 	set(value):
@@ -37,44 +78,45 @@ var using_gamepad := false:
 var _borrowed_focus: Dictionary = {}
 # Where the gamepad was last pointing, to come back to it.
 var _last_focused: Control = null
-
-
-## Gamepad buttons for actions that only had keys. These are registered here
-## rather than in project.godot because the built-in ui_* actions are not
-## persisted by ProjectSettings.save(), and hand-writing their serialised event
-## objects into the file is a good way to corrupt it.
-const GAMEPAD_BINDINGS := {
-	"ui_accept": JOY_BUTTON_A,
-	"ui_cancel": JOY_BUTTON_B,
-	"return": JOY_BUTTON_B,
-}
-
-
-func _bind_gamepad_buttons() -> void:
-	for action in GAMEPAD_BINDINGS:
-		if not InputMap.has_action(action):
-			push_warning("ControllerManager: no action named %s" % action)
-			continue
-		var button: int = GAMEPAD_BINDINGS[action]
-		var already := false
-		for e in InputMap.action_get_events(action):
-			if e is InputEventJoypadButton and e.button_index == button:
-				already = true
-				break
-		if already:
-			continue
-		var event := InputEventJoypadButton.new()
-		event.button_index = button
-		InputMap.action_add_event(action, event)
+var _scan_cooldown := 0.0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_bind_gamepad_buttons()
-	# Buttons appear and disappear all the time (menus, dialogs, the level
-	# hub rebuilding its sections), so new ones have to be caught as they
-	# arrive or they would be unreachable until the next device switch.
-	get_tree().node_added.connect(_on_node_added)
+
+
+func _bind_gamepad_buttons() -> void:
+	for action in GAMEPAD_BUTTON_BINDINGS:
+		var button: int = GAMEPAD_BUTTON_BINDINGS[action]
+		var has_button := func(e): return e is InputEventJoypadButton and e.button_index == button
+		if not _needs_binding(action, has_button):
+			continue
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		InputMap.action_add_event(action, event)
+	for action in GAMEPAD_AXIS_BINDINGS:
+		var axis: int = GAMEPAD_AXIS_BINDINGS[action]
+		var has_axis := func(e): return e is InputEventJoypadMotion and e.axis == axis
+		if not _needs_binding(action, has_axis):
+			continue
+		var event := InputEventJoypadMotion.new()
+		event.axis = axis
+		# Triggers rest at zero and climb to one, so this fires on the way up.
+		event.axis_value = 1.0
+		InputMap.action_add_event(action, event)
+
+
+## False when the action is missing or already carries an event like this one,
+## so that nothing ever stacks duplicates onto the same action.
+func _needs_binding(action: StringName, matches: Callable) -> bool:
+	if not InputMap.has_action(action):
+		push_warning("ControllerManager: no action named %s" % action)
+		return false
+	for e in InputMap.action_get_events(action):
+		if matches.call(e):
+			return false
+	return true
 
 
 func _input(event: InputEvent) -> void:
@@ -86,58 +128,197 @@ func _input(event: InputEvent) -> void:
 			using_gamepad = true
 	elif event is InputEventMouseMotion or event is InputEventMouseButton:
 		using_gamepad = false
+	if using_gamepad and event.is_action_pressed(&"ui_cancel"):
+		_maybe_leave_text_field()
 	elif event is InputEventScreenTouch or event is InputEventScreenDrag:
 		using_gamepad = false
 
 
-func _on_node_added(node: Node) -> void:
+## A text field keeps the focus until something takes it, and a gamepad has no
+## way to click elsewhere. Backing out of one has to put the ring back on the
+## buttons, or the player is stuck in it.
+func _maybe_leave_text_field() -> void:
+	var focused := _focused_control()
+	if focused is LineEdit or focused is TextEdit:
+		focused.release_focus()
+		_scan_cooldown = 0.0
+		get_viewport().set_input_as_handled()
+
+
+func _process(dt: float) -> void:
 	if not using_gamepad:
 		return
-	if node is Control:
-		_lend_focus(node)
+	_scan_cooldown -= dt
+	if _scan_cooldown > 0.0:
+		return
+	_scan_cooldown = SCAN_INTERVAL
+	refresh_focus_scope()
 
 
-## True when this control should be reachable with a gamepad. Only buttons:
-## sliders and text fields keep whatever the scene gave them, since a focus
-## ring on a label would be noise and a LineEdit already takes focus to type.
+## True when this control should be reachable with a gamepad. Buttons, plus
+## whatever opted in by group. Sliders and text fields keep whatever the scene
+## gave them, since a focus ring on a label would be noise and a LineEdit
+## already takes focus to type.
 func _should_be_focusable(c: Control) -> bool:
-	if not (c is BaseButton):
+	# A TabBar switches tabs on left/right while focused, which is the only way
+	# the settings tabs can be reached without a mouse.
+	return c is BaseButton or c is TabBar or c.is_in_group(FOCUSABLE_GROUP)
+
+
+## True when the gamepad could actually land on this control right now.
+func _is_reachable(c: Control) -> bool:
+	if c is BaseButton and (c as BaseButton).disabled:
 		return false
-	if c.focus_mode != Control.FOCUS_NONE:
+	# A control that joined by group can say when it is not ready for the ring.
+	if c.has_method(&"gamepad_can_focus") and not c.gamepad_can_focus():
 		return false
 	return true
 
 
-func _lend_focus(c: Control) -> void:
-	if not _should_be_focusable(c):
-		return
-	_borrowed_focus[c] = c.focus_mode
-	c.focus_mode = Control.FOCUS_ALL
-
-
-func _walk(node: Node) -> void:
-	if node is Control:
-		_lend_focus(node)
+## Walks the tree gathering reachable controls, each tagged with the innermost
+## modal it sits inside, and the modals themselves tagged with how high up they
+## are drawn. Also makes every ScrollContainer chase the focus ring, since a
+## button scrolled out of sight is a button the gamepad cannot see.
+func _collect(node: Node, layer: int, alpha: float, modal: Node, controls: Array, modals: Array) -> void:
+	if node is CanvasLayer:
+		var canvas: CanvasLayer = node
+		if not canvas.visible:
+			return
+		layer = canvas.layer
+	elif node is Control:
+		var c: Control = node
+		if not c.visible:
+			return
+		# Things faded out are still "visible"; a ring on one of those would sit
+		# on nothing the player can see.
+		alpha *= c.modulate.a
+		if alpha <= 0.01:
+			return
+		if c is ScrollContainer:
+			(c as ScrollContainer).follow_focus = true
+		if _should_be_focusable(c):
+			controls.append([c, modal])
+		if c.is_in_group(FOCUSABLE_GROUP):
+			# It drives its own insides - the board moves a cell cursor rather
+			# than letting the ring land on each cell - so stop here.
+			return
+	if node.is_in_group(MODAL_GROUP):
+		modal = node
+		modals.append([layer, node])
 	for child in node.get_children():
-		_walk(child)
+		_collect(child, layer, alpha, modal, controls, modals)
+
+
+## Hands the focus ring to everything the gamepad should be able to reach right
+## now, takes it away from everything else, and makes sure it rests on something.
+func refresh_focus_scope() -> void:
+	var controls: Array = []
+	var modals: Array = []
+	_collect(get_tree().root, 0, 1.0, null, controls, modals)
+
+	# The dialog drawn highest wins; between two on the same layer, the one
+	# further down the tree, which is the one that opened over the other.
+	var winner: Node = null
+	var winner_layer := 0
+	for entry in modals:
+		if winner == null or entry[0] >= winner_layer:
+			winner_layer = entry[0]
+			winner = entry[1]
+
+	# Everything the dialog in charge allows gets the ring; everything else has
+	# it taken away, including controls the scene made focusable itself, or the
+	# d-pad could walk out of a dialog onto the screen behind it.
+	var reachable: Array[Control] = []
+	var seen := {}
+	for entry in controls:
+		var c: Control = entry[0]
+		seen[c] = true
+		if entry[1] == winner and _is_reachable(c):
+			reachable.append(c)
+			_set_focus_mode(c, Control.FOCUS_ALL)
+		else:
+			_set_focus_mode(c, Control.FOCUS_NONE)
+	for c in _borrowed_focus.keys():
+		if not is_instance_valid(c) or not seen.has(c):
+			_restore_focus_mode(c)
+
+	var focused := _focused_control()
+	if focused != null and _is_inside(focused, winner):
+		if reachable.has(focused):
+			_last_focused = focused
+		# Either the ring is already resting here, or the scene put the focus here
+		# itself - a text field being typed into - and it is not ours to move.
+		return
+	if focused != null:
+		# It was somewhere the gamepad can no longer go.
+		focused.release_focus()
+	_focus_best(reachable)
+
+
+## True when the control is somewhere the dialog in charge allows. With no
+## dialog up, anywhere counts.
+func _is_inside(c: Node, ancestor: Node) -> bool:
+	if ancestor == null:
+		return true
+	var at := c
+	while at != null:
+		if at == ancestor:
+			return true
+		at = at.get_parent()
+	return false
+
+
+func _focus_best(reachable: Array[Control]) -> void:
+	if _last_focused != null and reachable.has(_last_focused):
+		_last_focused.grab_focus()
+		return
+	for c in reachable:
+		if c.is_in_group(FIRST_FOCUS_GROUP):
+			c.grab_focus()
+			_last_focused = c
+			return
+	if not reachable.is_empty():
+		reachable[0].grab_focus()
+		_last_focused = reachable[0]
+
+
+## Changes a control's focus_mode, remembering what the scene asked for the
+## first time it is touched so the mouse can have it back exactly.
+func _set_focus_mode(c: Control, mode: int) -> void:
+	if c.focus_mode == mode:
+		return
+	if not _borrowed_focus.has(c):
+		_borrowed_focus[c] = c.focus_mode
+	if mode == Control.FOCUS_NONE and c.has_focus():
+		c.release_focus()
+	c.focus_mode = mode
+
+
+func _restore_focus_mode(c) -> void:
+	if is_instance_valid(c):
+		if c.has_focus():
+			c.release_focus()
+		c.focus_mode = _borrowed_focus[c]
+	_borrowed_focus.erase(c)
 
 
 func _enter_gamepad_mode() -> void:
-	_walk(get_tree().root)
-	# Give the ring somewhere to be: where it was, or the first thing on screen.
-	if _last_focused != null and is_instance_valid(_last_focused) \
-			and _last_focused.is_inside_tree() and _last_focused.is_visible_in_tree():
-		_last_focused.grab_focus()
-	else:
-		focus_first_available()
+	if not Global.is_mobile:
+		# The ring is the pointer now; a second one parked in the middle of the
+		# screen is just something sitting on top of a cell.
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	_scan_cooldown = SCAN_INTERVAL
+	refresh_focus_scope()
 
 
 func _leave_gamepad_mode() -> void:
+	if not Global.is_mobile:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var focused := _focused_control()
 	if focused != null:
 		_last_focused = focused
 		focused.release_focus()
-	for c in _borrowed_focus:
+	for c in _borrowed_focus.keys():
 		if is_instance_valid(c):
 			c.focus_mode = _borrowed_focus[c]
 	_borrowed_focus.clear()
@@ -148,26 +329,10 @@ func _focused_control() -> Control:
 	return vp.gui_get_focus_owner() if vp != null else null
 
 
-## Puts the ring on the first button that can take it. Used when the remembered
-## one is gone, which is what happens after changing screens.
+## Puts the ring on the best control that can take it, and says which that was.
 func focus_first_available() -> Control:
-	var found := _first_focusable(get_tree().root)
-	if found != null:
-		found.grab_focus()
-	return found
-
-
-func _first_focusable(node: Node) -> Control:
-	if node is Control:
-		var c: Control = node
-		if c is BaseButton and c.focus_mode != Control.FOCUS_NONE \
-				and c.is_visible_in_tree() and not c.disabled:
-			return c
-	for child in node.get_children():
-		var found := _first_focusable(child)
-		if found != null:
-			return found
-	return null
+	refresh_focus_scope()
+	return _focused_control()
 
 
 ## Called when a screen changes: the remembered control belongs to a scene that
@@ -175,4 +340,4 @@ func _first_focusable(node: Node) -> Control:
 func reset_focus_memory() -> void:
 	_last_focused = null
 	if using_gamepad:
-		focus_first_available()
+		refresh_focus_scope()

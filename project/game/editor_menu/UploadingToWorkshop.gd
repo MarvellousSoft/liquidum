@@ -5,6 +5,12 @@ extends CanvasLayer
 
 var update_handle: int = 0
 
+
+func _ready() -> void:
+	# While this is up the gamepad stays inside it, instead of the d-pad
+	# wandering onto the screen it covers.
+	add_to_group(ControllerManager.MODAL_GROUP)
+
 func start() -> void:
 	update_handle = 0
 	Update.start()

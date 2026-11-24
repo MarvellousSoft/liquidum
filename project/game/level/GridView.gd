@@ -67,41 +67,44 @@ var gamepad_cursor: GamepadGridCursor = null
 func _ready():
 	reset()
 	gamepad_cursor = GamepadGridCursor.new(self)
+	# The board takes the focus ring like a button does, so the d-pad carries the
+	# player between the cells and the toolbar around them with no key to switch.
+	add_to_group(ControllerManager.FOCUSABLE_GROUP)
+	focus_entered.connect(_on_gamepad_focus_entered)
+	focus_exited.connect(_on_gamepad_focus_exited)
 
 func _enter_tree() -> void:
 	Profile.line_info_changed.connect(_on_line_info_changed)
 	Profile.cell_hint_info_changed.connect(update)
-	ControllerManager.device_changed.connect(_on_device_changed)
 
 func _exit_tree() -> void:
 	Profile.line_info_changed.disconnect(_on_line_info_changed)
 	Profile.cell_hint_info_changed.disconnect(update)
-	ControllerManager.device_changed.disconnect(_on_device_changed)
 
 
-func _on_device_changed(using_gamepad: bool) -> void:
-	if using_gamepad:
-		claim_gamepad()
-	else:
-		if gamepad_cursor:
-			gamepad_cursor.unplace()
-		remove_all_highlights()
+func _on_gamepad_focus_entered() -> void:
+	if gamepad_cursor != null:
+		gamepad_cursor.place()
 
 
-## Gives the board the gamepad: the focus ring leaves the toolbar so the
-## d-pad moves the cell cursor instead of jumping between buttons.
-func claim_gamepad() -> void:
-	if disabled or gamepad_cursor == null or not is_visible_in_tree():
-		return
-	var focused := get_viewport().gui_get_focus_owner()
-	if focused != null:
-		focused.release_focus()
-	gamepad_cursor.place()
+func _on_gamepad_focus_exited() -> void:
+	if gamepad_cursor != null:
+		gamepad_cursor.unplace()
+	remove_all_preview()
+	remove_all_highlights()
+
+
+## Asked by ControllerManager before it offers the ring: a locked board (startup
+## animation, after the win) has nothing for the player to do.
+func gamepad_can_focus() -> bool:
+	return not disabled
 
 
 ## True while the board, rather than a button, is listening to the d-pad.
 func gamepad_owns_input() -> bool:
-	return ControllerManager.using_gamepad 		and gamepad_cursor != null and gamepad_cursor.placed 		and not disabled 		and get_viewport().gui_get_focus_owner() == null
+	if not ControllerManager.using_gamepad or disabled or not has_focus():
+		return false
+	return gamepad_cursor != null and gamepad_cursor.placed
 
 func _process(_dt):
 	update_drag_preview()
@@ -259,6 +262,9 @@ func enable() -> void:
 func disable() -> void:
 	disabled = true
 	mouse_hold_status = E.MouseDragState.None
+	# Holding the ring on a board that ignores input would trap the gamepad here.
+	if has_focus():
+		release_focus()
 	for i in rows:
 		for j in columns:
 			get_cell(i, j).disable()

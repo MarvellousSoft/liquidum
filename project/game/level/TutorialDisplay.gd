@@ -19,6 +19,9 @@ var tutorials = []
 var idx = 0
 
 func _ready():
+	# While this is up the gamepad stays inside it, instead of the d-pad
+	# wandering onto the screen it covers.
+	add_to_group(ControllerManager.MODAL_GROUP)
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)
 	_on_dark_mode_changed(Profile.get_option("dark_mode"))
 	modulate.a = 0.0
