@@ -52,6 +52,7 @@ PaletteShader="*res://game/ui/PaletteShader.tscn"
 StoreIntegrations="*uid://qmy5eq5acehq"
 IosFacebookManager="*res://game/ads/IosFacebookManager.gd"
 HintAltTextScreen="*res://game/ui/HintAltTextScreen.tscn"
+ControllerManager="*res://game/ui/ControllerManager.gd"
 
 [debug]
 
