@@ -223,10 +223,10 @@ func _input(event: InputEvent) -> void:
 			using_gamepad = true
 	elif event is InputEventMouseMotion or event is InputEventMouseButton:
 		using_gamepad = false
-	if using_gamepad and event.is_action_pressed(&"ui_cancel"):
-		_maybe_leave_text_field()
 	elif event is InputEventScreenTouch or event is InputEventScreenDrag:
 		using_gamepad = false
+	if using_gamepad and event.is_action_pressed(&"ui_cancel"):
+		_maybe_leave_text_field()
 
 
 ## A text field keeps the focus until something takes it, and a gamepad has no
