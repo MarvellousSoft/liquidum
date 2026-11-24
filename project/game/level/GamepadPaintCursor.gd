@@ -14,14 +14,6 @@ const SIZE := 120.0
 ## 3840 wide, so this is about two seconds from edge to edge.
 const SPEED := 2000.0
 
-## Which way each direction sends the ring when it walks off the paper.
-const DIRECTIONS := {
-	&"ui_up": SIDE_TOP,
-	&"ui_down": SIDE_BOTTOM,
-	&"ui_left": SIDE_LEFT,
-	&"ui_right": SIDE_RIGHT,
-}
-
 var color := Color.WHITE:
 	set(value):
 		color = value
@@ -46,19 +38,6 @@ func _ready() -> void:
 	# the ring; it is _draw that keeps quiet until it has it.
 	focus_entered.connect(queue_redraw)
 	focus_exited.connect(queue_redraw)
-
-
-## The d-pad walks the ring off the paper and onto the pencil's own buttons.
-## ControllerManager does the picking, because Godot's own search cannot see out
-## of the CanvasLayer the pencil lives in.
-func _gui_input(event: InputEvent) -> void:
-	if not is_drawing_tip():
-		return
-	for action in DIRECTIONS:
-		if event.is_action_pressed(action, true):
-			if ControllerManager.focus_in_direction(self, DIRECTIONS[action]):
-				accept_event()
-			return
 
 
 ## True while this is the pencil's tip rather than the mouse.

@@ -177,6 +177,32 @@ func _maybe_leave_text_field() -> void:
 		get_viewport().set_input_as_handled()
 
 
+## Which way each direction sends the ring.
+const DIRECTIONS := {
+	&"ui_up": SIDE_TOP,
+	&"ui_down": SIDE_BOTTOM,
+	&"ui_left": SIDE_LEFT,
+	&"ui_right": SIDE_RIGHT,
+}
+
+
+## Last resort for a direction nothing else wanted. Being in _unhandled_input is
+## the whole point: the board moving its own cursor, a button activating, and
+## Godot's own focus navigation all consume the event before it gets here, so
+## this only runs where the ring would otherwise be stuck.
+func _unhandled_input(event: InputEvent) -> void:
+	if not using_gamepad:
+		return
+	var focused := _focused_control()
+	if focused == null:
+		return
+	for action in DIRECTIONS:
+		if event.is_action_pressed(action, true):
+			if focus_in_direction(focused, DIRECTIONS[action]):
+				get_viewport().set_input_as_handled()
+			return
+
+
 func _process(dt: float) -> void:
 	if not using_gamepad:
 		return
@@ -301,11 +327,30 @@ func _is_inside(c: Node, ancestor: Node) -> bool:
 	return false
 
 
-## Moves the ring one step in a direction, choosing from everything the gamepad
-## may reach. Godot's own search only looks inside the focused control's own
-## branch of the tree, so a control parented straight to a CanvasLayer - the
-## pencil's tip is one - finds nothing there. Returns whether the ring moved.
+## Where the ring goes from here in a direction: Godot's own pick, or ours when
+## Godot has nothing, which happens because its search only looks inside the
+## focused control's own branch of the tree. A control parented straight to a
+## CanvasLayer - the pencil's tip, a dialog over a screen - has no branch to
+## look in, and would be a dead end.
+func neighbor_in_direction(from: Control, side: int) -> Control:
+	var found := from.find_valid_focus_neighbor(side)
+	if found != null:
+		return found
+	return _nearest_in_direction(from, side)
+
+
+## Moves the ring one step in a direction. Returns whether it moved.
 func focus_in_direction(from: Control, side: int) -> bool:
+	var target := neighbor_in_direction(from, side)
+	if target == null:
+		return false
+	target.grab_focus()
+	_last_focused = target
+	return true
+
+
+## The closest thing the gamepad may reach that lies that way.
+func _nearest_in_direction(from: Control, side: int) -> Control:
 	var origin := from.get_global_rect().get_center()
 	var best: Control = null
 	var best_score := INF
@@ -335,11 +380,7 @@ func focus_in_direction(from: Control, side: int) -> bool:
 		if score < best_score:
 			best_score = score
 			best = c
-	if best == null:
-		return false
-	best.grab_focus()
-	_last_focused = best
-	return true
+	return best
 
 
 func _focus_best(reachable: Array[Control]) -> void:

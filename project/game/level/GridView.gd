@@ -270,6 +270,14 @@ func disable() -> void:
 			get_cell(i, j).disable()
 
 
+## The corner between cells at (i, j), as laid out by setup_cell_corners.
+func get_cell_corner(i: int, j: int) -> Node:
+	var idx := i * (columns + 1) + j
+	if idx < 0 or idx >= CellCornerGrid.get_child_count():
+		return null
+	return CellCornerGrid.get_child(idx)
+
+
 func get_grid_size() -> Vector2:
 	return GridCont.size
 
@@ -291,6 +299,10 @@ func full_solve(strategies: Array, flush_undo := true, do_emit_signal := true) -
 
 func set_brush_mode(mode : E.BrushMode) -> void:
 	brush_mode = mode
+	# The wall brush walks the corners instead of the cells, so the gamepad
+	# cursor has to move to the other grid.
+	if gamepad_cursor != null and gamepad_cursor.placed:
+		gamepad_cursor.place()
 	if mode == E.BrushMode.Wall:
 		wall_brush_active = true
 		enable_wall_editor()

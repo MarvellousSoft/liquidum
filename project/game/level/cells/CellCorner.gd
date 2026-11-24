@@ -38,6 +38,15 @@ func disable() -> void:
 	active = false
 
 
+## Marks the corner the gamepad cursor is sitting on. There is no pointer to
+## hover one, and with the wall brush on every corner is already showing, so the
+## current one has to stand out from the rest.
+func set_gamepad_cursor(on: bool) -> void:
+	pivot_offset = size / 2.0
+	scale = Vector2(1.5, 1.5) if on else Vector2.ONE
+	modulate = Color(1.0, 0.85, 0.3) if on else Color.WHITE
+
+
 func error() -> void:
 	AnimPlayer.play("error")
 
