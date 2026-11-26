@@ -113,8 +113,6 @@ var recurring_marathon_left := -1
 
 func _ready():
 	if not Global.is_mobile:
-		# B leaves the level without the ring having to be on this button, so
-		# say so on the button itself.
 		GamepadGlyph.pin_to(%BackButton, "b")
 	Global.dev_mode_toggled.connect(_on_dev_mode_toggled)
 	Profile.show_timer_changed.connect(_on_show_timer_changed)
@@ -631,10 +629,8 @@ func win() -> void:
 	
 	ContinueAnim.play("show")
 	if ControllerManager.using_gamepad:
-		# The board is locked now and Continue is what there is left to do, so
-		# the ring should be waiting on it rather than on a dead brush button.
-		# The wait is for the animation to have faded the button in: until it
-		# has, there is nothing on screen to put a ring around.
+		# Waiting for the animation to fade the button in: there is nothing to
+		# put a ring around until it has.
 		await get_tree().create_timer(0.4).timeout
 		ControllerManager.refresh_focus_scope()
 		%ContinueButton.grab_focus()

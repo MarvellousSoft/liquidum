@@ -11,12 +11,7 @@ const THRESHOLDS = {
 		"bottom": 1150,
 	}
 }
-## The pencil has no pointer to follow when the player is on a gamepad, so it
-## carries its own. See GamepadPaintCursor for how it shares the d-pad with the
-## pencil's toolbar.
 const GAMEPAD_CURSOR := preload("res://game/level/GamepadPaintCursor.gd")
-## Held down, it draws. A doubles as ui_accept, which is what presses the
-## toolbar's buttons once the ring has walked over to them.
 const GAMEPAD_DRAW_BUTTON := JOY_BUTTON_A
 
 var default_color = Color(1.0,0.416,0.416)
@@ -32,8 +27,6 @@ var eraser_mode := false
 var erasing := false
 var cooldown := 0.0
 var gamepad_cursor: Control = null
-# True between pressing and letting go of the draw button on a gamepad. The
-# mouse has a button release to end a stroke with; a stick does not.
 var _gamepad_drawing := false
 
 func _ready() -> void:
@@ -44,10 +37,8 @@ func _ready() -> void:
 	gamepad_cursor.place_at(_draw_bounds().get_center())
 
 
-## Taking the pencil out should put a gamepad player straight on the paper,
-## rather than leaving the ring on the button they just pressed. Waiting for the
-## next scan is too late: by then the ring has settled somewhere and is left
-## alone, so the scan is asked for now.
+## The scan is asked for rather than waited on: by the next one the ring has
+## settled on a button and is then left alone.
 func _hand_pencil_to_gamepad() -> void:
 	if gamepad_cursor == null or not ControllerManager.using_gamepad:
 		return
@@ -134,9 +125,7 @@ func export():
 	return data
 
 
-## The band the pencil is allowed to draw in, which is the same one the line
-## functions below enforce. The tip is kept inside it so that it can never sit
-## somewhere a press would quietly do nothing.
+## The same band the line functions below enforce.
 func _draw_bounds() -> Rect2:
 	var threshold = THRESHOLDS.desktop if not Global.is_mobile else THRESHOLDS.mobile
 	var width: float = get_viewport().get_visible_rect().size.x
@@ -145,8 +134,6 @@ func _draw_bounds() -> Rect2:
 	return Rect2(0, top, width, bottom - top)
 
 
-## True while the gamepad's tip, rather than the mouse, is what the pencil
-## follows. It holds the focus ring to say so, the way the board does.
 func _gamepad_has_the_pencil() -> bool:
 	return ControllerManager.using_gamepad and gamepad_cursor != null \
 			and gamepad_cursor.has_focus()
@@ -162,8 +149,7 @@ func _move_gamepad_cursor(dt: float) -> void:
 		_stop_gamepad_stroke()
 		return
 	var stick := ControllerManager.read_stick()
-	# Reaching for the stick means going back to drawing rather than to the
-	# toolbar the d-pad walked off to.
+	# Reaching for the stick means coming back from the toolbar.
 	if stick != Vector2.ZERO:
 		gamepad_cursor.claim()
 	if not gamepad_cursor.has_focus():
@@ -205,8 +191,6 @@ func _stop_gamepad_stroke() -> void:
 	_stop_line()
 
 
-## Where the next point of the stroke goes: under the mouse, or at the gamepad's
-## tip when that is what the pencil is following.
 func _paint_position() -> Vector2:
 	if _gamepad_drawing:
 		return %Lines.to_local(gamepad_cursor.tip())

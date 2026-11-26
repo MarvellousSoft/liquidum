@@ -6,8 +6,6 @@ signal completed(result: Variant) # null on cancel, or String otherwise, empty t
 @onready var AltText: LineEdit = %AltText
 
 func _ready() -> void:
-	# While this is up the gamepad stays inside it, instead of the d-pad
-	# wandering onto the screen it covers.
 	add_to_group(ControllerManager.MODAL_GROUP)
 	hide()
 

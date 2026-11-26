@@ -59,19 +59,13 @@ var current_brush_override := 0
 var pending_long_touch := Vector3i(-1, -1, -1)
 var is_long_touching := false
 
-## Cell cursor for playing with a gamepad. It drives the board through the same
-## _on_cell_mouse_entered the mouse uses, so highlight, hint bars and preview
-## all behave identically.
 var gamepad_cursor: GamepadGridCursor = null
-# The line hints, which the ring may land on even though the walk stops at the
-# board. Gathered when the hints are built rather than every scan.
+# Cached because ControllerManager asks for these ten times a second.
 var _gamepad_hints: Array[Control] = []
 
 func _ready():
 	reset()
 	gamepad_cursor = GamepadGridCursor.new(self)
-	# The board takes the focus ring like a button does, so the d-pad carries the
-	# player between the cells and the toolbar around them with no key to switch.
 	add_to_group(ControllerManager.FOCUSABLE_GROUP)
 	add_to_group(ControllerManager.OPAQUE_GROUP)
 	focus_entered.connect(_on_gamepad_focus_entered)
@@ -98,22 +92,18 @@ func _on_gamepad_focus_exited() -> void:
 	remove_all_highlights()
 
 
-## Clicking a hint fills its line with air, so the ring has to be able to reach
-## one. Everything else inside the board is driven by the cell cursor, which is
-## why ControllerManager stops at the board and asks for these by name.
+## The ring stops at the board, so the hints have to be named for it to reach
+## them; everything else in here is driven by the cell cursor.
 func gamepad_extra_focusables() -> Array[Control]:
 	if disabled:
 		return []
 	return _gamepad_hints
 
 
-## Asked by ControllerManager before it offers the ring: a locked board (startup
-## animation, after the win) has nothing for the player to do.
 func gamepad_can_focus() -> bool:
 	return not disabled
 
 
-## True while the board, rather than a button, is listening to the d-pad.
 func gamepad_owns_input() -> bool:
 	if not ControllerManager.using_gamepad or disabled or not has_focus():
 		return false
@@ -278,7 +268,7 @@ func enable() -> void:
 func disable() -> void:
 	disabled = true
 	mouse_hold_status = E.MouseDragState.None
-	# Holding the ring on a board that ignores input would trap the gamepad here.
+	# Keeping the ring on a board that ignores input would trap the gamepad.
 	if has_focus():
 		release_focus()
 	for i in rows:
@@ -286,7 +276,6 @@ func disable() -> void:
 			get_cell(i, j).disable()
 
 
-## The corner between cells at (i, j), as laid out by setup_cell_corners.
 func get_cell_corner(i: int, j: int) -> Node:
 	var idx := i * (columns + 1) + j
 	if idx < 0 or idx >= CellCornerGrid.get_child_count():
@@ -315,8 +304,7 @@ func full_solve(strategies: Array, flush_undo := true, do_emit_signal := true) -
 
 func set_brush_mode(mode : E.BrushMode) -> void:
 	brush_mode = mode
-	# The wall brush walks the corners instead of the cells, so the gamepad
-	# cursor has to move to the other grid.
+	# The wall brush walks the corners, which is a different grid.
 	if gamepad_cursor != null and gamepad_cursor.placed:
 		gamepad_cursor.place()
 	if mode == E.BrushMode.Wall:

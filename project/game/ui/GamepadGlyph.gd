@@ -1,15 +1,10 @@
 class_name GamepadGlyph
 extends Control
 
-## A picture of one gamepad button, drawn next to whatever it does.
-##
-## It is drawn rather than loaded so that it is sharp at the game's 3840-wide
-## canvas and so that switching between Xbox and PlayStation shapes costs
-## nothing: the same node redraws itself when ControllerManager notices a
-## different kind of pad. It shows itself only while a gamepad is being used, so
-## a player on a mouse never sees a button they do not have.
+## A picture of one gamepad button, drawn next to whatever it does. Shown only
+## while a gamepad is in use, in the shapes of whichever pad is in hand.
 
-## The button this stands for, as named in BUTTONS below.
+## Which button, as named in BUTTONS.
 @export var glyph: String = "a":
 	set(value):
 		if glyph == value:
@@ -17,8 +12,6 @@ extends Control
 		glyph = value
 		queue_redraw()
 
-## Face buttons are circles with something inside; the rest are keycaps with
-## their name written on them. "xbox" and "ps" are what each family calls it.
 const BUTTONS := {
 	"a": {"shape": "face", "xbox": "A", "ps": "cross"},
 	"b": {"shape": "face", "xbox": "B", "ps": "circle"},
@@ -31,7 +24,6 @@ const BUTTONS := {
 	"back": {"shape": "cap", "xbox": "BACK", "ps": "CREATE"},
 }
 
-## The colours players already know these buttons by.
 const XBOX_COLORS := {
 	"A": Color("#62b54a"),
 	"B": Color("#d14b3d"),
@@ -48,13 +40,11 @@ const CAP_COLOR := Color("#3f4654")
 const INK := Color.WHITE
 const EDGE := Color(0, 0, 0, 0.65)
 
-## A reference list of the controls shows its glyphs whether or not a pad is
-## plugged in, since the point of it is to read it before picking one up.
+## For the settings' control list, which is read before picking a pad up.
 @export var always_shown := false
 
-## Lets the owner hide a glyph while a gamepad is still in use, for a shortcut
-## that only applies at that moment - A shows what the selected brush does, so
-## it is only on the selected one.
+## Hides the glyph while a gamepad is still in use, for a shortcut that only
+## applies at that moment.
 var active := true:
 	set(value):
 		if active == value:
@@ -63,16 +53,14 @@ var active := true:
 		_sync_visibility()
 
 
-## A keycap needs room for its name written across it; a face button is a circle
-## and wants a square. Used wherever code sizes a glyph.
+## A keycap needs room for its name; a face button is a circle and wants a square.
 static func natural_size(which: String, height: float) -> Vector2:
 	var is_cap: bool = BUTTONS.get(which, BUTTONS["a"]).shape == "cap"
 	return Vector2(height * (1.7 if is_cap else 1.0), height)
 
 
-## Hangs a glyph off a button's top-right corner, outside it rather than over
-## it, so it never covers the button's own label. The anchors mean it keeps up
-## with a button whose size its container decides.
+## Hangs a glyph off a button's top-right corner, outside it so that it never
+## covers the label.
 static func pin_to(button: Control, which: String, height := 90.0) -> GamepadGlyph:
 	var glyph := GamepadGlyph.new()
 	glyph.glyph = which
@@ -87,8 +75,7 @@ static func pin_to(button: Control, which: String, height := 90.0) -> GamepadGly
 	return glyph
 
 
-## Sits a glyph just under a button, centred. For a button with something else
-## beside it, where hanging off the side would land on its neighbour.
+## Sits a glyph under a button, for one whose sides are taken.
 static func pin_below(button: Control, which: String, height := 90.0) -> GamepadGlyph:
 	var glyph := GamepadGlyph.new()
 	glyph.glyph = which
@@ -125,7 +112,6 @@ func _on_family_changed(_family: int) -> void:
 	queue_redraw()
 
 
-## What this button is called on the pad in the player's hands.
 func _label() -> String:
 	var entry: Dictionary = BUTTONS.get(glyph, BUTTONS["a"])
 	if ControllerManager.pad_family == ControllerManager.PadFamily.PlayStation:
@@ -157,7 +143,6 @@ func _draw_face() -> void:
 		_draw_centered_text(label, radius * 1.25)
 
 
-## The four shapes, drawn at the size a letter would have been.
 func _draw_ps_shape(shape: String, middle: Vector2, r: float) -> void:
 	var width := maxf(r * 0.28, 2.0)
 	match shape:
@@ -183,8 +168,6 @@ func _draw_ps_shape(shape: String, middle: Vector2, r: float) -> void:
 			draw_polyline(PackedVector2Array(points), INK, width, true)
 
 
-## A keycap for the shoulders, triggers and Back, which have names and not
-## pictures. It is drawn wide enough for "CREATE" to fit.
 func _draw_cap() -> void:
 	var rect := Rect2(Vector2(1.5, size.y * 0.16), Vector2(size.x - 3.0, size.y * 0.68))
 	draw_rect(rect.grow(3.0), EDGE, true)
@@ -197,7 +180,6 @@ func _draw_centered_text(text: String, font_size: float) -> void:
 	if font == null:
 		return
 	var fs := int(maxf(font_size, 8.0))
-	# Shrink to fit rather than spill out of the glyph.
 	var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x
 	var room := size.x * 0.82
 	if text_width > room:

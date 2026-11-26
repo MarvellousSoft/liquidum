@@ -27,9 +27,8 @@ const MARKER_SIZES = [
 const MARKER_COLORS = [Color(1.0,0.416,0.416), Color(0.1,0.2,1.0), Color(1.0,0.95,0.45), Color("#3adc6b")]
 const GLYPH_SIZE := 105.0
 const GLYPH_MARGIN := 10.0
-## Buttons that place a brush without having to select it first, the way the
-## keyboard has W/X/B/N. A places whichever brush is selected, so its glyph
-## follows the selection instead of sitting on one button.
+## Brushes with a button of their own. A places whichever is selected, so its
+## glyph follows the selection instead.
 const BRUSH_GLYPHS := {
 	E.BrushMode.NoWater: "x",
 	E.BrushMode.Boat: "y",
@@ -48,7 +47,6 @@ var active := true
 var marker_color_idx = 0
 var marker_size_idx = 0
 var marker_mode_active = false
-# One glyph per brush button, saying which gamepad button places it.
 var _brush_glyphs := {}
 var _cycle_prev: GamepadGlyph
 var _cycle_next: GamepadGlyph
@@ -87,8 +85,6 @@ func _ready():
 	AnimPlayer.play("startup")
 
 
-## Says on the ruler itself which gamepad button does what, since a player with
-## a pad has no mouse to point at it and no key names to go by.
 func _build_gamepad_glyphs() -> void:
 	if Global.is_mobile:
 		return
@@ -102,7 +98,7 @@ func _build_gamepad_glyphs() -> void:
 	_cycle_next = _new_glyph("rb")
 	add_child(_cycle_prev)
 	add_child(_cycle_next)
-	# The counters sit right of the pencil's button, so its glyph goes under it.
+	# The counters sit right of the pencil's button.
 	GamepadGlyph.pin_below(%MarkerButton, "back", 70.0)
 	_update_brush_glyphs()
 
@@ -118,16 +114,12 @@ func _process(_dt: float) -> void:
 	_place_cycle_glyphs()
 
 
-## A shows what the selected brush does, so it moves with the selection; X and Y
-## stay put because they always do the same thing.
 func _update_brush_glyphs() -> void:
 	for brush in _brush_glyphs:
 		var button: TextureButton = Buttons[brush]
 		_brush_glyphs[brush].active = BRUSH_GLYPHS.has(brush) or button.button_pressed
 
 
-## The shoulders step along the brushes, or - with the pencil out - through its
-## colours, so the two arrows sit either side of whatever they are stepping.
 func _place_cycle_glyphs() -> void:
 	if _cycle_prev == null:
 		return
@@ -138,8 +130,7 @@ func _place_cycle_glyphs() -> void:
 	if not worth_showing:
 		return
 	if marker_mode_active:
-		# The colour swatch has the eraser right beside it, so the two arrows go
-		# underneath it rather than over its neighbours.
+		# The eraser sits right beside the swatch, so they go underneath.
 		var below := target.end.y + GLYPH_MARGIN
 		var gap := _cycle_prev.size.x + GLYPH_MARGIN
 		_cycle_prev.global_position = Vector2(target.get_center().x - gap, below)
@@ -151,8 +142,6 @@ func _place_cycle_glyphs() -> void:
 	_cycle_next.global_position = Vector2(target.end.x + GLYPH_MARGIN, middle)
 
 
-## What the shoulders are stepping through right now: the row of brushes, or
-## the pencil's colour.
 func _cycle_target() -> Rect2:
 	if marker_mode_active:
 		return (%MarkerColor as Control).get_global_rect()

@@ -3,31 +3,12 @@ extends RefCounted
 
 ## Moves a cell cursor around a GridView with a gamepad.
 ##
-## The grid is built for a mouse: cells emit mouse_entered and the view paints
-## whatever is under the pointer. Rather than bolt a second input path onto
-## that, this walks the same road - moving the cursor just calls the view's
-## own _on_cell_mouse_entered, so the highlight, the hint bars lighting up and
-## the placement preview all keep working with no changes to them.
-##
-## Diagonal cells hold two halves, so the cursor tracks which half it is on and
-## the left/right buttons step through halves before leaving the cell.
-##
-## With the editor's wall brush the cursor walks the corners between cells
-## instead, since that is what a wall runs along, and holding the paint button
-## while moving draws a wall the way dragging the mouse does.
-##
-## A direction that would walk off the board is not consumed, which lets Godot's
-## own focus navigation carry the ring from the board to the toolbar around it
-## and back. That is why there is no button for switching between the two.
+## Moving the cursor calls the view's own _on_cell_mouse_entered, so highlight,
+## hint bars and placement preview keep working untouched. With the editor's
+## wall brush it walks the corners between cells instead.
 
-## Paints with whatever brush the toolbar has selected, like a left click.
 const PRIMARY_BUTTON := JOY_BUTTON_A
-## Takes things away: a wall in the editor, a hint off the screen. On a cell it
-## is a brush instead, since pressing A on something already there removes it.
 const SECONDARY_BUTTON := JOY_BUTTON_X
-## Brushes reachable without selecting them first, the way the keyboard has
-## W/X/B/N. The two that get used on nearly every line; the rest, and the
-## editor's own, are reached with the shoulder buttons.
 const QUICK_BRUSHES := {
 	JOY_BUTTON_X: E.BrushMode.NoWater,
 	JOY_BUTTON_Y: E.BrushMode.Boat,
@@ -39,7 +20,6 @@ var col := 0
 var placed := false
 # Which half of a diagonal cell the cursor is on; always 0 on a whole cell.
 var _half := 0
-# Where the cursor is among the corners, used by the wall brush only.
 var corner_row := 0
 var corner_col := 0
 var _marked_corner: Node = null
@@ -55,12 +35,10 @@ func is_valid() -> bool:
 	return _view.rows > 0 and _view.columns > 0
 
 
-## True while the cursor is walking corners rather than cells.
 func on_corners() -> bool:
 	return _view.brush_mode == E.BrushMode.Wall
 
 
-## Puts the cursor on the board, keeping where it was if that still exists.
 func place() -> void:
 	if not is_valid():
 		return
@@ -82,9 +60,8 @@ func unplace() -> void:
 	_release_drag()
 
 
-## Returns true when the event was for us and should not travel further.
-## Directions that cannot move are deliberately left unhandled, so the focus
-## ring leaves the board instead.
+## Returns true when the event was ours. A direction that cannot move is left
+## unhandled on purpose, so the focus ring leaves the board instead.
 func handle_input(event: InputEvent) -> bool:
 	if not placed or not is_valid() or _view.disabled:
 		return false
@@ -113,8 +90,7 @@ func _handle_button(event: InputEventJoypadButton) -> bool:
 		_release_drag()
 		return true
 	if on_corners():
-		# A wall is drawn between two corners, so the press only anchors one end;
-		# moving with the button held lays the wall down.
+		# The press only anchors one end; moving with it held lays the wall down.
 		if button == PRIMARY_BUTTON:
 			_view.cell_corner_pressed_main_button(corner_row, corner_col)
 		elif button == SECONDARY_BUTTON:
@@ -128,8 +104,7 @@ func _handle_button(event: InputEventJoypadButton) -> bool:
 	return true
 
 
-## Moves one place in the given direction. Returns false when there was nowhere
-## to go, which means the board is done with that direction.
+## False when there was nowhere to go, so the board is done with that direction.
 func _step(d_row: int, d_col: int) -> bool:
 	if on_corners():
 		return _step_corner(d_row, d_col)
@@ -169,8 +144,6 @@ func _halves_here() -> int:
 
 
 func _waters_here() -> E.Waters:
-	# A whole cell has one half; a diagonal has two, and which pair depends on
-	# the direction the diagonal runs.
 	var cell = _view.grid_logic.get_cell(row, col)
 	var waters: Array = cell.waters()
 	if waters.is_empty():
@@ -188,7 +161,7 @@ func _enter_corner() -> void:
 	_marked_corner = _view.get_cell_corner(corner_row, corner_col)
 	if _marked_corner != null:
 		_marked_corner.set_gamepad_cursor(true)
-	# Only while a button is held, or hovering alone would start laying walls.
+	# Only while a button is held, or moving alone would start laying walls.
 	if _view.mouse_hold_status == E.MouseDragState.Wall \
 			or _view.mouse_hold_status == E.MouseDragState.RemoveWall:
 		_view._on_cell_corner_mouse_entered(corner_row, corner_col)
@@ -200,8 +173,8 @@ func _unmark_corner() -> void:
 	_marked_corner = null
 
 
-# Holding the button down keeps painting across cells, the way dragging the
-# mouse does; letting go has to end that, since no mouse button ever comes up.
+# A stick sends no button release the grid would notice, so the drag it starts
+# has to be ended by hand.
 func _release_drag() -> void:
 	if is_instance_valid(_view):
 		_view.mouse_hold_status = E.MouseDragState.None

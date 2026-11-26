@@ -49,12 +49,8 @@ var alt_text := ""
 var grid
 
 func _ready():
-	# Clicking a hint fills its line with air, and right-clicking fades it out;
-	# a gamepad reaches both by letting the focus ring land on the hint itself,
-	# the way it lands on a button.
 	add_to_group(ControllerManager.FOCUSABLE_GROUP)
-	# Nothing draws a ring around a plain Control, so the hint lights itself up
-	# the same way it does when the mouse is over it.
+	# Nothing draws a ring around a plain Control, so it lights itself up.
 	focus_entered.connect(_on_gamepad_focus_changed)
 	focus_exited.connect(_on_gamepad_focus_changed)
 	Profile.dark_mode_toggled.connect(update_dark_mode)
@@ -278,8 +274,6 @@ func _on_gui_input(event):
 		_on_gamepad_button(event.button_index)
 
 
-## The same two actions the gamepad has on a cell: A does the main thing, X does
-## what the right mouse button would.
 func _on_gamepad_button(button: int) -> void:
 	if button == GamepadGridCursor.SECONDARY_BUTTON:
 		toggle_fade()
@@ -289,8 +283,6 @@ func _on_gamepad_button(button: int) -> void:
 		accept_event()
 
 
-## True when clicking this hint would fill its line with air. A hidden hint has
-## nothing to count to, and a custom one is not a number at all.
 func can_fill_line() -> bool:
 	return hint_value != -1 and alt_text == ""
 

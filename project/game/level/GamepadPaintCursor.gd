@@ -1,17 +1,14 @@
 extends Control
 
-## The pencil's tip when there is no mouse to put it where the player is looking.
+## The pencil's tip when there is no mouse.
 ##
-## It is a Control rather than a drawing, because it doubles as the thing that
-## holds the focus ring: while it has focus the stick moves it and A draws, and
-## a press on the d-pad walks the ring off it onto the pencil's toolbar, the same
-## way it walks off the board onto the brush picker. Nudging the stick brings it
-## back. That is why it is kept small and sitting on the tip - Godot picks the
-## next control by where this one is, so it has to be where the player is.
+## A Control, not a drawing, because it also holds the focus ring: the d-pad
+## walks the ring off it onto the pencil's toolbar, and nudging the stick takes
+## it back. It is kept small and on the tip because the ring's next stop is
+## chosen by where this one is.
 
 const SIZE := 120.0
-## How fast the tip crosses the screen, in canvas pixels a second. The canvas is
-## 3840 wide, so this is about two seconds from edge to edge.
+## Canvas pixels a second, on a canvas 3840 wide.
 const SPEED := 2000.0
 
 var color := Color.WHITE:
@@ -33,36 +30,31 @@ func _ready() -> void:
 	focus_mode = Control.FOCUS_NONE
 	add_to_group(ControllerManager.FOCUSABLE_GROUP)
 	add_to_group(ControllerManager.OPAQUE_GROUP)
-	# Turning the pencil on should put the player straight on the paper.
 	add_to_group(ControllerManager.FIRST_FOCUS_GROUP)
-	# The node stays visible so that ControllerManager can see it and offer it
-	# the ring; it is _draw that keeps quiet until it has it.
+	# Stays visible so ControllerManager can see it; _draw keeps quiet instead.
 	focus_entered.connect(queue_redraw)
 	focus_exited.connect(queue_redraw)
 
 
-## True while this is the pencil's tip rather than the mouse.
 func is_drawing_tip() -> bool:
 	return enabled and has_focus()
 
 
-## Takes the ring back, for when the player reaches for the stick again.
 func claim() -> void:
 	if focus_mode != Control.FOCUS_NONE and not has_focus():
 		grab_focus()
 
 
-## Asked by ControllerManager before it offers the ring.
 func gamepad_can_focus() -> bool:
 	return enabled
 
 
-## Where the tip is, in the coordinates of the node the lines are drawn in.
+## In the coordinates of the node the lines are drawn in.
 func tip() -> Vector2:
 	return _tip
 
 
-## Where the tip was before the last move, for erasing along the path.
+## Where it was before the last move, for erasing along the path.
 func last_tip() -> Vector2:
 	return _last_tip
 
@@ -73,8 +65,8 @@ func place_at(p: Vector2) -> void:
 	_sync_position()
 
 
-## Moves with the stick, clamped to the band the pencil is allowed to draw in so
-## the tip is never somewhere a press would do nothing.
+## Clamped to the band the pencil may draw in, so the tip is never somewhere a
+## press would quietly do nothing.
 func move(stick: Vector2, dt: float, bounds: Rect2) -> void:
 	_last_tip = _tip
 	_tip += stick * SPEED * dt
@@ -92,8 +84,6 @@ func _draw() -> void:
 		return
 	var middle := Vector2(SIZE, SIZE) / 2.0
 	var radius := SIZE / 2.0 - 6.0
-	# A ring in the pencil's own colour, so it is obvious what it will draw with,
-	# with a dark outline to keep it visible over both water and the background.
 	draw_arc(middle, radius + 3.0, 0.0, TAU, 48, Color(0, 0, 0, 0.6), 7.0, true)
 	draw_arc(middle, radius, 0.0, TAU, 48, color, 6.0, true)
 	draw_line(middle - Vector2(radius, 0), middle + Vector2(radius, 0), color, 3.0, true)

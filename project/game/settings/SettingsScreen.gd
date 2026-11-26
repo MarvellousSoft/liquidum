@@ -19,10 +19,8 @@ signal quitting
 @onready var LevelTitle = %LevelTitle
 @onready var LevelID = %LevelID
 
-## The gamepad half of the control list, added in code rather than to the scene
-## so that the two columns cannot drift out of step. "glyphs" rows draw the
-## buttons, which is the only way to show a thing whose picture depends on the
-## pad in the player's hands; "text" rows name a stick or the d-pad in words.
+## The gamepad half of the control list. In code, not in the scene, so the two
+## columns cannot drift out of step.
 const GAMEPAD_CONTROLS := [
 	{"text": "PAD_DPAD", "what": "PAD_MOVE"},
 	{"glyphs": ["a"], "what": "PLACE_BRUSH"},
@@ -39,15 +37,12 @@ const GAMEPAD_CONTROLS := [
 ## Both columns give a glyph row this height, so the two stay side by side.
 const GLYPH_ROW_HEIGHT := 110.0
 
-## Where the two columns of the list live, as the scene lays them out.
 const CONTROL_COLUMNS := "Settings/CenterContainer/VBoxContainer/TabContainer/CONTROLS/VBox/Controls/ScrollContainer/HBoxContainer"
 
 var active := false
 var is_disabled := false
 
 func _ready():
-	# While the panel is up the gamepad stays inside it, instead of the d-pad
-	# wandering onto the screen it covers.
 	$Settings.add_to_group(ControllerManager.MODAL_GROUP)
 	_add_gamepad_controls()
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)
@@ -68,8 +63,7 @@ func _ready():
 			%CreditsButton.show()
 
 
-## The mobile screen lays the same list out as a single grid, and has no gamepad
-## to describe anyway, so it is left alone.
+## Mobile lays the same list out as one grid, so it is left alone.
 func _add_gamepad_controls() -> void:
 	if Global.is_mobile or not has_node(CONTROL_COLUMNS):
 		return
@@ -78,8 +72,7 @@ func _add_gamepad_controls() -> void:
 		return
 	var keys: Node = columns.get_child(0)
 	var what: Node = columns.get_child(1)
-	# The keyboard list already has rows called X, Y and B, so the gamepad ones
-	# need a heading to say which is which.
+	# The keyboard list already has rows called X, Y and B.
 	_add_control_row(keys, what, _new_key_label("GAMEPAD_CONTROL_LIST"), "", 0.0)
 	for row in GAMEPAD_CONTROLS:
 		var cell: Control = _new_key_label(row.get("text", ""))
@@ -97,7 +90,6 @@ func _new_key_label(text: String) -> Label:
 	return label
 
 
-## The buttons themselves, drawn, so they match whichever pad is plugged in.
 func _new_glyph_cell(which: Array) -> Control:
 	var box := HBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_END

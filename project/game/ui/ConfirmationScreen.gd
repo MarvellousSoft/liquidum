@@ -12,8 +12,6 @@ signal pressed(status : bool)
 var active := false
 
 func _ready():
-	# While the dialog is up the gamepad stays inside it, instead of the d-pad
-	# wandering onto the screen it covers.
 	%Content.add_to_group(ControllerManager.MODAL_GROUP)
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)
 	_on_dark_mode_changed(Profile.get_option("dark_mode"))
@@ -27,8 +25,8 @@ func _ready():
 
 
 func _input(event):
+	# With a gamepad the ring already says which answer the button means.
 	if event.is_action_pressed("ui_accept") and active and not ControllerManager.using_gamepad:
-		# With a gamepad the ring says which answer the button means, so let it.
 		_on_yes_pressed()
 	elif event.is_action_pressed("ui_cancel") and active:
 		_on_no_pressed()
