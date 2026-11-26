@@ -375,14 +375,23 @@ func _focus_in_direction(from: Control, side: int) -> bool:
 	return true
 
 
+## Where a control counts as being, for working out what is next to what. The
+## board is the whole screen's middle, so it answers with its cell cursor
+## instead; without that, nothing around it is in any direction from it.
+func _focus_point(c: Control) -> Vector2:
+	if c.has_method(&"gamepad_focus_point"):
+		return c.gamepad_focus_point()
+	return c.get_global_rect().get_center()
+
+
 func _nearest_in_direction(from: Control, side: int) -> Control:
-	var origin := from.get_global_rect().get_center()
+	var origin := _focus_point(from)
 	var best: Control = null
 	var best_score := INF
 	for c in _reachable:
 		if c == from or not is_instance_valid(c):
 			continue
-		var delta := c.get_global_rect().get_center() - origin
+		var delta := _focus_point(c) - origin
 		var along := 0.0
 		var across := 0.0
 		match side:

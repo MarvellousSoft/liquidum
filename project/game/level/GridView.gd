@@ -92,6 +92,17 @@ func _on_gamepad_focus_exited() -> void:
 	remove_all_highlights()
 
 
+## The board fills the middle of the screen, so measuring from its centre puts
+## the hint bars around it in no direction at all. The cell cursor is where the
+## player actually is.
+func gamepad_focus_point() -> Vector2:
+	if gamepad_cursor != null and gamepad_cursor.placed:
+		var cell = get_cell(gamepad_cursor.row, gamepad_cursor.col)
+		if cell != null and is_instance_valid(cell):
+			return cell.get_global_rect().get_center()
+	return get_global_rect().get_center()
+
+
 ## The ring stops at the board, so the hints have to be named for it to reach
 ## them; everything else in here is driven by the cell cursor.
 func gamepad_extra_focusables() -> Array[Control]:
