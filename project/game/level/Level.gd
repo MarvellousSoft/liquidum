@@ -1179,13 +1179,12 @@ func _on_dev_buttons_mirror_vertical():
 
 
 func _on_brush_picker_marker_button_toggled(on):
+	%PaintManager.active = on
 	if on:
-		CursorManager.set_cursor(CursorManager.CursorMode.Brush)
 		GridNode.disable()
 	else:
-		_set_brush_cursor()
 		GridNode.enable()
-	%PaintManager.active = on
+	_set_brush_cursor()
 	%PaintManager.apply_cooldown()
 
 
