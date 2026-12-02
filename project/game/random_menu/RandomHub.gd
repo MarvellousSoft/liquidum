@@ -70,7 +70,7 @@ func _get_completed_count(mode: int) -> int:
 func _bump_created_count(mode: int) -> int:
 	var data := UserData.current()
 	data.random_levels_created[mode] += 1
-	UserData.save()
+	UserData.save(false)
 	return data.random_levels_created[mode]
 
 func _get_preprocessed_state(mode: int, seed_int: int) -> int:

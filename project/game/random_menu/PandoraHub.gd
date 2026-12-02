@@ -59,7 +59,7 @@ func _get_completed_count(mode: int) -> int:
 
 func _bump_created_count(mode: int) -> int:
 	var count := UserData.current().bump_pandora_created(mode)
-	UserData.save()
+	UserData.save(false)
 	return count
 
 func _get_preprocessed_state(mode: int, seed_int: int) -> int:

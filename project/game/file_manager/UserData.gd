@@ -306,7 +306,7 @@ func try_pending_uploads() -> void:
 				pending_ld_uploads.append(up)
 		else:
 			print("Success on previous ld upload failure: %s" % [up.get_data()])
-	UserData.save()
+	UserData.save(false)
 
 static func load_data(data_: Variant) -> UserData:
 	var completed: Array[int] = []

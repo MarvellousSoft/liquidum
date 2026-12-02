@@ -117,7 +117,7 @@ func leaderboard_upload_completion(leaderboard_id: String, time_secs: float, mis
 		print("Some ld uploads failed, saving it for later.")
 		# Steam details we get every time
 		UserData.current().add_ld_completion_upload_failure(leaderboard_id, time_secs, mistakes, keep_best)
-		UserData.save()
+		UserData.save(false)
 	return all_success
 
 func leaderboard_show(leaderboard_id: String, google_timespan := 2, google_collection := 0) -> void:

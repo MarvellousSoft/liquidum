@@ -183,7 +183,7 @@ func gen_and_load_endless() -> void:
 	FileManager.clear_level(ExtraLevelLister.endless_level_name(my_section))
 	var gen := RandomLevelGenerator.new()
 	var seed_int := UserData.current().bump_endless_created(my_section) - 1
-	UserData.save()
+	UserData.save(false)
 	var seed_str := str(seed_int)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = RandomHub.consistent_hash(seed_str)

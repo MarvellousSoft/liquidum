@@ -162,8 +162,8 @@ func _set_stat_with_goal(stat: String, val: int, goal: int, achievement: String,
 	var prev: int = SteamManager.steam.getStatInt(stat)
 	var any := false
 	if prev != val:
-		SteamManager.steam.setStatInt(stat, val)
-		if val > prev and val < goal and (prev / checkpoint) != (val / checkpoint):
+		var set_ok: bool = SteamManager.steam.setStatInt(stat, val)
+		if set_ok and val > prev and val < goal and (prev / checkpoint) != (val / checkpoint) and not SteamManager.steam.getAchievement(achievement).achieved:
 			SteamManager.steam.indicateAchievementProgress(achievement, val, goal)
 		if prev < goal and val >= goal:
 			any = true
