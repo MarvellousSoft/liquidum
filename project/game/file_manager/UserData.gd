@@ -121,7 +121,13 @@ func get_data() -> Dictionary:
 		d.playfab_custom_id = playfab_custom_id
 	return d
 
+# Two passes at once would have their awaits on the same Steam signals resume
+# each other's, and the game is started with one running from SteamManager while
+# the main menu fires another.
+var _stats_mutex := DumbMutex.new()
+
 func save_stats() -> void:
+	await _stats_mutex.lock()
 	var stats := StatsTracker.instance()
 	await stats.set_random_levels(random_levels_completed)
 	await stats.set_pandora_levels(pandora_levels_completed)
@@ -129,6 +135,7 @@ func save_stats() -> void:
 	await stats.set_endless_good(endless_good)
 	for type in RecurringMarathon.Type.values():
 		await stats.set_recurring_streak(type, current_streak[type], best_streak[type])
+	_stats_mutex.unlock()
 
 func get_streak_dict() -> Dictionary:
 	var d := {}
