@@ -76,17 +76,6 @@ func set_endless_completed(completed_count: Array[int]) -> void:
 		flushNewAchievements()
 
 
-func _find_leaderboard(l_name: String) -> int:
-	await SteamManager.ld_mutex.lock()
-	SteamManager.steam.findLeaderboard(l_name)
-	var ret: Array = await SteamManager.steam.leaderboard_find_result
-	SteamManager.ld_mutex.unock()
-	if not ret[1]:
-		push_warning("Leaderboard %s not found" % l_name)
-		return -1
-	else:
-		return ret[0]
-
 func set_recurring_streak(type: RecurringMarathon.Type, streak: int, _best_streak: int) -> void:
 	var type_name := RecurringMarathon.type_name(type)
 	var CUR := "%s_streak_current" % type_name
