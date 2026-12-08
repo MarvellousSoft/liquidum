@@ -36,12 +36,19 @@ func _try_authenticate() -> void:
 			# Can't use getAuthTicketForWebApi because we're using an old GodotSteam tied to 4.1.3
 			var ticket: Dictionary = SteamManager.steam.getAuthSessionTicket()
 			var res: Array = await SteamManager.steam.get_auth_session_ticket_response
-			assert(res[0] == ticket.id)
 			if res[1] != SteamManager.steam.RESULT_OK:
 				print("Failed to get ticket: %s" % [res])
 				return
+			if not ticket.has("id") or not ticket.has("buffer") or not ticket.has("size"):
+				print("Auth ticket came back without a buffer: %s" % [ticket])
+				return
+			if res[0] != ticket.id:
+				# Another ticket request resumed this one, so the buffer we hold
+				# is not the one Steam just finished.
+				print("Auth ticket response %s is not ours (%s)" % [res[0], ticket.id])
+				return
 			var buffer: PackedByteArray = ticket.buffer
-			buffer.resize(ticket.size)
+			buffer.resize(mini(int(ticket.size), buffer.size()))
 			req.merge({
 				SteamTicket = buffer.hex_encode(),
 				TicketIsServiceSpecific = false,
