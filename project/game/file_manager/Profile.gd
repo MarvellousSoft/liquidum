@@ -122,7 +122,7 @@ func get_vec2i(key: String) -> Vector2i:
 func get_override() -> ConfigFile:
 	var cfg := ConfigFile.new()
 	cfg.set_value("display", "window/size/mode", DisplayServer.WINDOW_MODE_FULLSCREEN if options.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
-	cfg.set_value("display", "window/size/initial_screen", options.window_screen)
+	cfg.set_value("display", "window/size/initial_screen", int(options.window_screen))
 	cfg.set_value("display", "window/size/initial_position_type", 2 if options.fullscreen else 0)
 	if not options.fullscreen:
 		var pos := get_vec2i("window_position")
@@ -132,7 +132,7 @@ func get_override() -> ConfigFile:
 		if wsize != Vector2i(-1, -1):
 			cfg.set_value("display", "window/size/window_width_override", wsize.x)
 			cfg.set_value("display", "window/size/window_height_override", wsize.y)
-	cfg.set_value("display", "window/vsync/vsync_mode", options.vsync)
+	cfg.set_value("display", "window/vsync/vsync_mode", int(options.vsync))
 	return cfg
 
 func version_to_array(version: String) -> Array[int]:
@@ -165,18 +165,25 @@ func set_save_data(data):
 	AudioManager.set_bus_volume(AudioManager.BGM_BUS, options.bgm_volume)
 	AudioManager.set_bus_volume(AudioManager.SFX_BUS, options.sfx_volume)
 	
-	DisplayServer.window_set_vsync_mode(options.vsync)
+	# Every one of these is checked first because the engine has already applied
+	# them at boot from custom_settings.cfg, and setting the vsync mode again
+	# rebuilds the Vulkan swap chain for nothing.
+	if DisplayServer.window_get_vsync_mode() != int(options.vsync):
+		DisplayServer.window_set_vsync_mode(int(options.vsync))
 	var window := get_window()
 	if not SteamManager.is_steam_deck():
-		window.current_screen = options.window_screen
+		var screen := int(options.window_screen)
+		var screen_exists := screen >= 0 and screen < DisplayServer.get_screen_count()
+		if screen_exists and window.current_screen != screen:
+			window.current_screen = screen
 		if Global.is_fullscreen() != options.fullscreen:
 			Global.toggle_fullscreen()
 		if not options.fullscreen:
 			var wpos := get_vec2i("window_position")
-			if wpos != Vector2i(-1, -1):
+			if wpos != Vector2i(-1, -1) and window.position != wpos:
 				window.position = wpos
 			var wsize := get_vec2i("window_size")
-			if wsize != Vector2i(-1, -1):
+			if wsize != Vector2i(-1, -1) and window.size != wsize:
 				window.size = wsize
 	else:
 		window.mode = Window.MODE_WINDOWED
