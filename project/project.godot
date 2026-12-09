@@ -69,11 +69,12 @@ window/size/window_width_override=1900
 window/size/window_height_override=971
 window/stretch/mode="canvas_items"
 window/handheld/orientation=1
-window/vsync/vsync_mode=0.0
+window/vsync/vsync_mode=1.0
 mouse_cursor/custom_image="res://assets/images/cursors/arrow-simple.png"
 mouse_cursor/tooltip_position_offset=Vector2(16, 16)
 window/size/viewport_width.mobile=720
 window/size/viewport_height.mobile=1280
+window/vsync/vsync_mode.mobile=0.0
 
 [editor]
 

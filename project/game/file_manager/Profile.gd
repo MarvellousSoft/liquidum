@@ -58,7 +58,7 @@ var options = {
 	"invert_mouse": false,
 	"line_info": LineInfo.None,
 	"cell_hint_info": CellHintInfo.ShowTotal,
-	"vsync": int(DisplayServer.VSYNC_ADAPTIVE) if not Global.is_mobile else int(DisplayServer.VSYNC_DISABLED),
+	"vsync": int(DisplayServer.VSYNC_ENABLED) if not Global.is_mobile else int(DisplayServer.VSYNC_DISABLED),
 	"show_timer": true,
 	"allow_mistakes": false,
 	"highlight_finished_row_col": true,
