@@ -1637,15 +1637,29 @@ func test_sudoku_status() -> void:
 	e.assign([0, 1, 1, 0, 0, 0, 0, 0, 0])
 	fail_later_if(g._sudoku_check19(get_w, get_e) != E.HintStatus.Normal)
 
+## reconcile_streaks walks every marathon type, so a type the test says nothing
+## about would still be read from the real profile and change the result.
+func _streak_snapshot(user_data) -> Dictionary:
+	var snap := {
+		"cur": user_data.current_streak.duplicate(),
+		"best": user_data.best_streak.duplicate(),
+		"last": user_data.last_day.duplicate(),
+	}
+	for type in RecurringMarathon.Type.values():
+		user_data.current_streak[type] = 0
+		user_data.best_streak[type] = 0
+		user_data.last_day[type] = ""
+	return snap
+
+func _streak_restore(user_data, snap: Dictionary) -> void:
+	user_data.current_streak = snap.cur
+	user_data.best_streak = snap.best
+	user_data.last_day = snap.last
+	UserData.save(false)
+
 func test_streak_reconcile_fresh_device() -> void:
 	var user_data := UserData.current()
-	var orig_cur = user_data.current_streak.duplicate()
-	var orig_best = user_data.best_streak.duplicate()
-	var orig_last = user_data.last_day.duplicate()
-
-	user_data.current_streak[RecurringMarathon.Type.Daily] = 0
-	user_data.best_streak[RecurringMarathon.Type.Daily] = 0
-	user_data.last_day[RecurringMarathon.Type.Daily] = ""
+	var snap := _streak_snapshot(user_data)
 
 	var today := DailyButton._today()
 	var cloud := {
@@ -1658,16 +1672,11 @@ func test_streak_reconcile_fresh_device() -> void:
 	fail_later_if(user_data.last_day[RecurringMarathon.Type.Daily] != today)
 	fail_later_if(cloud_needs_update != false)
 
-	user_data.current_streak = orig_cur
-	user_data.best_streak = orig_best
-	user_data.last_day = orig_last
-	UserData.save(false)
+	_streak_restore(user_data, snap)
 
 func test_streak_reconcile_offline_progress() -> void:
 	var user_data := UserData.current()
-	var orig_cur = user_data.current_streak.duplicate()
-	var orig_best = user_data.best_streak.duplicate()
-	var orig_last = user_data.last_day.duplicate()
+	var snap := _streak_snapshot(user_data)
 
 	var today := DailyButton._today()
 	var yesterday := DailyButton._yesterday()
@@ -1688,16 +1697,11 @@ func test_streak_reconcile_offline_progress() -> void:
 	fail_later_if(user_data.last_day[RecurringMarathon.Type.Daily] != today)
 	fail_later_if(cloud_needs_update != true)
 
-	user_data.current_streak = orig_cur
-	user_data.best_streak = orig_best
-	user_data.last_day = orig_last
-	UserData.save(false)
+	_streak_restore(user_data, snap)
 
 func test_streak_reconcile_cloud_newer() -> void:
 	var user_data := UserData.current()
-	var orig_cur = user_data.current_streak.duplicate()
-	var orig_best = user_data.best_streak.duplicate()
-	var orig_last = user_data.last_day.duplicate()
+	var snap := _streak_snapshot(user_data)
 
 	var today := DailyButton._today()
 	var yesterday := DailyButton._yesterday()
@@ -1718,16 +1722,11 @@ func test_streak_reconcile_cloud_newer() -> void:
 	fail_later_if(user_data.last_day[RecurringMarathon.Type.Daily] != today)
 	fail_later_if(cloud_needs_update != false)
 
-	user_data.current_streak = orig_cur
-	user_data.best_streak = orig_best
-	user_data.last_day = orig_last
-	UserData.save(false)
+	_streak_restore(user_data, snap)
 
 func test_streak_reconcile_tie_break_same_day() -> void:
 	var user_data := UserData.current()
-	var orig_cur = user_data.current_streak.duplicate()
-	var orig_best = user_data.best_streak.duplicate()
-	var orig_last = user_data.last_day.duplicate()
+	var snap := _streak_snapshot(user_data)
 
 	var today := DailyButton._today()
 
@@ -1747,16 +1746,11 @@ func test_streak_reconcile_tie_break_same_day() -> void:
 	fail_later_if(user_data.last_day[RecurringMarathon.Type.Daily] != today)
 	fail_later_if(cloud_needs_update != false)
 
-	user_data.current_streak = orig_cur
-	user_data.best_streak = orig_best
-	user_data.last_day = orig_last
-	UserData.save(false)
+	_streak_restore(user_data, snap)
 
 func test_streak_reconcile_preserves_weekly_marathon() -> void:
 	var user_data := UserData.current()
-	var orig_cur = user_data.current_streak.duplicate()
-	var orig_best = user_data.best_streak.duplicate()
-	var orig_last = user_data.last_day.duplicate()
+	var snap := _streak_snapshot(user_data)
 
 	var today := DailyButton._today()
 	var curr_monday := WeeklyButton.get_curr_fst_day()
@@ -1784,10 +1778,7 @@ func test_streak_reconcile_preserves_weekly_marathon() -> void:
 	fail_later_if(user_data.last_day[RecurringMarathon.Type.Weekly] != curr_monday)
 	fail_later_if(cloud_needs_update != false)
 
-	user_data.current_streak = orig_cur
-	user_data.best_streak = orig_best
-	user_data.last_day = orig_last
-	UserData.save(false)
+	_streak_restore(user_data, snap)
 
 func test_snake_solver() -> void:
 	# This had a bug where the strategy did something illegal which made things unsolvable
@@ -1872,9 +1863,7 @@ func test_bugs_06_10() -> void:
 
 func test_streak_reconcile_resets_if_missed_days() -> void:
 	var user_data := UserData.current()
-	var orig_cur = user_data.current_streak.duplicate()
-	var orig_best = user_data.best_streak.duplicate()
-	var orig_last = user_data.last_day.duplicate()
+	var snap := _streak_snapshot(user_data)
 
 	# 4 days ago
 	var four_days_ago := DailyButton._today(4 * 24 * 60 * 60)
@@ -1892,10 +1881,7 @@ func test_streak_reconcile_resets_if_missed_days() -> void:
 	fail_later_if(user_data.best_streak[RecurringMarathon.Type.Daily] != 10)
 	fail_later_if(user_data.last_day[RecurringMarathon.Type.Daily] != four_days_ago)
 
-	user_data.current_streak = orig_cur
-	user_data.best_streak = orig_best
-	user_data.last_day = orig_last
-	UserData.save(false)
+	_streak_restore(user_data, snap)
 
 func test_symbols_infer_undo() -> void:
 	var s := """+variant=symbols
