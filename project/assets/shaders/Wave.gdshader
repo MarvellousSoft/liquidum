@@ -20,10 +20,10 @@ uniform float alpha : hint_range(0.0, 1.0) = 1.0;
 
 
 vec2 wave(vec2 uv, float time) {
-    return vec2(
-        uv.x + sin(uv.y * waveFrequency * 5.0 + time) * waveAmplitude,
-        uv.y + sin(uv.x * waveFrequency + time) * waveAmplitude
-    );
+	return vec2(
+		uv.x + sin(uv.y * waveFrequency * 5.0 + time) * waveAmplitude,
+		uv.y + sin(uv.x * waveFrequency + time) * waveAmplitude
+	);
 }
 
 void fragment() {
@@ -47,5 +47,5 @@ void fragment() {
 	color.a *= 1.0 * alphaScalar * (ripple + ns.x * ns.y);
 	color.a = max(color.a - (ns.y * 0.45), 0.0) * wave_color.a * alpha;
 
-    COLOR = color;
+	COLOR = color;
 }
