@@ -6,15 +6,22 @@ App Store page: https://apps.apple.com/us/app/liquidum-nonogram/id6480063194
 
 ## Godot specifics
 
-We're locked on Godot version 4.1.3 because of this issue: https://github.com/godotengine/godot/issues/85695
+Built with Godot 4.8. The authoritative version is `config/features` in `project/project.godot`.
 
 ### Android Plugins
 
+Vendored as `.aar` under `project/android/plugins`.
+
 - Facebook SDK: https://github.com/quocsinh/godot-plugin-facebook
 - Local notifications: https://github.com/kyoz/godot-local-notification
-- Google Play Game Services: https://github.com/Iakobs/godot-google-play-game-services-android-plugin (For 4.2 we will need to change this to the new version)
-- AdMob: https://github.com/poing-studios/godot-admob-android
+- Google Play Game Services: https://github.com/Iakobs/godot-google-play-game-services-android-plugin
+- Google Play Billing: https://github.com/godot-sdk-integrations/godot-google-play-billing
+- AdMob: https://github.com/poingstudios/godot-admob-android (upstream is archived)
+- Google Play In-App Review
+- Android Share
 
 ### Other plugins
 
+- GodotSteam, as a GDExtension: https://godotsteam.com
 - Playfab: https://github.com/Structed/godot-playfab
+- Localization Editor, by Vladimir Petrenko: `project/addons/localization_editor`
