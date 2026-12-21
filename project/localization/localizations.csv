@@ -543,3 +543,5 @@ PAD_VISIBILITY,Visibility,Visibilidade,Visibilidade
 PAD_CLEAR,Clear,Limpar,Limpar
 PAD_WALL_ADD,Add wall,Adicionar parede,Adicionar parede
 PAD_WALL_REMOVE,Remove wall,Remover parede,Remover parede
+INVERT_CONTROLLER,Invert,Inverter,Inverter
+INVERT_CONTROLLER_TEXT,Invert %s/%s,Inverter %s/%s,Inverter %s/%s

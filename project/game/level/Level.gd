@@ -106,6 +106,7 @@ var marathon_total := -1
 var seed_str := ""
 var manually_seeded := false
 var fully_setup := false
+var _level_started := false
 var extra_section := -1
 var extra_level_number := -1
 var recurring_marathon_left := -1
@@ -117,6 +118,7 @@ func _ready():
 	if not Global.is_mobile:
 		_build_gamepad_hints_bar()
 		ControllerManager.device_changed.connect(_on_gamepad_device_changed)
+		Profile.invert_mouse_changed.connect(_on_invert_mouse_changed)
 	Global.dev_mode_toggled.connect(_on_dev_mode_toggled)
 	Profile.show_timer_changed.connect(_on_show_timer_changed)
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)
@@ -233,6 +235,8 @@ func _enter_tree():
 func _exit_tree() -> void:
 	if ControllerManager.device_changed.is_connected(_on_gamepad_device_changed):
 		ControllerManager.device_changed.disconnect(_on_gamepad_device_changed)
+	if Profile.invert_mouse_changed.is_connected(_on_invert_mouse_changed):
+		Profile.invert_mouse_changed.disconnect(_on_invert_mouse_changed)
 	CursorManager.reset_cursor()
 	if workshop_id != -1 and SteamManager.enabled:
 		SteamManager.steam.stopPlaytimeTracking([workshop_id])
@@ -310,6 +314,17 @@ func _unhandled_input(event):
 			GridNode.grab_focus()
 		else:
 			_back_logic()
+
+
+func gamepad_can_visit_child(child: Node) -> bool:
+	if (not _level_started or scaling_grid) and not game_won:
+		var n := child.name
+		if n == &"SettingsScreen" and Settings != null and Settings.active:
+			return true
+		if n == &"TutorialDisplayContainer" and has_node("%TutorialDisplay") and %TutorialDisplay.active:
+			return true
+		return false
+	return true
 
 
 func get_active_gamepad_grid() -> Control:
@@ -508,8 +523,9 @@ func _update_gamepad_hints_bar() -> void:
 		_add_hint_entry(["y"], _tr_pad("PAD_CLEAR", "Clear"))
 		_add_hint_entry(["lb", "rb"], _tr_pad("PAD_COLOR", "Color"))
 	elif editor_mode() and GridNode.brush_mode == E.BrushMode.Wall:
-		_add_hint_entry(["a"], _tr_pad("PAD_WALL_ADD", "Add wall"))
-		_add_hint_entry(["b"], _tr_pad("PAD_WALL_REMOVE", "Remove wall"))
+		var inverted: bool = not Global.is_mobile and Profile.get_option("invert_mouse")
+		_add_hint_entry(["b" if inverted else "a"], _tr_pad("PAD_WALL_ADD", "Add wall"))
+		_add_hint_entry(["a" if inverted else "b"], _tr_pad("PAD_WALL_REMOVE", "Remove wall"))
 		_add_hint_entry(["lb"], _tr_pad("PAD_UNDO", "Undo"))
 		_add_hint_entry(["rb"], _tr_pad("PAD_REDO", "Redo"))
 	else:
@@ -520,6 +536,10 @@ func _update_gamepad_hints_bar() -> void:
 
 
 func _on_gamepad_device_changed(_using_gamepad: bool) -> void:
+	_update_gamepad_hints_bar()
+
+
+func _on_invert_mouse_changed(_on: bool) -> void:
 	_update_gamepad_hints_bar()
 
 func _on_input_fallback_gui_input(event: InputEvent) -> void:
@@ -666,6 +686,9 @@ func setup(try_load := true) -> void:
 		await get_tree().create_timer(GridNode.get_grid_delay(grid.rows(), grid.cols())).timeout
 	
 	process_game = true
+	_level_started = true
+	if ControllerManager.using_gamepad:
+		ControllerManager.call_deferred(&"reset_focus_memory")
 	
 	if Global.is_mobile and (is_campaign_level() or is_extra_level()):
 		var data
@@ -736,6 +759,8 @@ func scale_grid() -> void:
 	GridNode.modulate.a = prev_a
 	GridNode.setup_cell_corners()
 	scaling_grid = false
+	if _level_started and ControllerManager.using_gamepad:
+		ControllerManager.call_deferred(&"reset_focus_memory")
 
 
 func reset_tutorial():
@@ -843,6 +868,8 @@ func reset_level() -> void:
 		Counters.mistake.set_count(0)
 	process_game = true
 	GridNode.enable()
+	if ControllerManager.using_gamepad:
+		ControllerManager.call_deferred(&"reset_focus_memory")
 	Settings.enable_button()
 	BackButton.disabled = false
 	%TutorialButton.disabled = false
@@ -1451,6 +1478,8 @@ func _on_brush_picker_marker_button_toggled(on):
 		GridNode.disable()
 	else:
 		GridNode.enable()
+	if ControllerManager.using_gamepad:
+		ControllerManager.call_deferred(&"reset_focus_memory")
 	%PaintManager.active = on
 	_set_brush_cursor()
 	%PaintManager.apply_cooldown()

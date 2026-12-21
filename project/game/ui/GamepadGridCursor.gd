@@ -161,6 +161,11 @@ func _handle_trigger(event: InputEventJoypadMotion) -> bool:
 
 
 func _handle_slot_press(slot: Slot) -> void:
+	if not Global.is_mobile and Profile.get_option("invert_mouse"):
+		if slot == Slot.PRIMARY:
+			slot = Slot.SECONDARY
+		elif slot == Slot.SECONDARY:
+			slot = Slot.PRIMARY
 	if on_corners():
 		if slot == Slot.PRIMARY:
 			_view.cell_corner_pressed_main_button(corner_row, corner_col)
@@ -204,8 +209,18 @@ func _step(side: E.Side, allow_wrap: bool) -> bool:
 	var next := pos.step(_view.grid_logic, side, wraps, skip_half_blocks)
 	if next == null:
 		return false
-	# Stop active drag-painting when wrapping across a grid seam.
-	var crossed_seam: bool = wraps and (pos.i + d.x < 0 or pos.i + d.x >= _view.rows or pos.j + d.y < 0 or pos.j + d.y >= _view.columns)
+	# Stop active drag-painting only when actually wrapping across a grid seam,
+	# not when stepping between two halves of the same diagonal cell on an edge.
+	var stayed_in_cell_diag: bool = (
+		next.i == pos.i
+		and next.j == pos.j
+		and pos.loc != E.Waters.Single
+		and not E.corner_is_side(pos.loc as E.Corner, side)
+	)
+	var crossed_seam: bool = wraps and not stayed_in_cell_diag and (
+		pos.i + d.x < 0 or pos.i + d.x >= _view.rows
+		or pos.j + d.y < 0 or pos.j + d.y >= _view.columns
+	)
 	if crossed_seam and (next.i != pos.i or next.j != pos.j or next.loc != pos.loc):
 		_release_drag()
 	pos = next

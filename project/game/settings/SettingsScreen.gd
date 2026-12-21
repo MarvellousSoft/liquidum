@@ -48,12 +48,19 @@ var active := false
 var is_disabled := false
 var _tab_prev: GamepadGlyph = null
 var _tab_next: GamepadGlyph = null
+var _keyboard_control_nodes: Array[Control] = []
+var _gamepad_control_nodes: Array[Control] = []
+var _invert_pad_box: HBoxContainer = null
+var _invert_glyph_a: GamepadGlyph = null
+var _invert_glyph_b: GamepadGlyph = null
 
 func _ready():
 	$Settings.add_to_group(ControllerManager.MODAL_GROUP)
 	if not Global.is_mobile:
 		GamepadGlyph.pin_below(PauseButton, "start", 240.0)
 	_add_gamepad_controls()
+	_setup_invert_controller_display()
+	_sync_controls_mode()
 	if not Global.is_mobile and has_node(TAB_CONTAINER_PATH):
 		var tabs := get_node(TAB_CONTAINER_PATH) as TabContainer
 		var settings_ctrl := $Settings as Control
@@ -69,6 +76,7 @@ func _ready():
 		tabs.tab_changed.connect(func(_t): call_deferred(&"_position_tab_glyphs"))
 		tabs.visibility_changed.connect(call_deferred.bind(&"_position_tab_glyphs"))
 		ControllerManager.device_changed.connect(_on_device_changed_tab_glyphs)
+		ControllerManager.glyphs_changed.connect(_on_device_changed_tab_glyphs)
 	if not Global.is_mobile and has_node(CONTROLS_SCROLL_PATH):
 		get_node(CONTROLS_SCROLL_PATH).add_to_group(ControllerManager.FOCUSABLE_GROUP)
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)
@@ -95,9 +103,12 @@ func _exit_tree() -> void:
 		Profile.show_grid_preview_changed.disconnect(_on_show_grid_preview_changed)
 	if ControllerManager.device_changed.is_connected(_on_device_changed_tab_glyphs):
 		ControllerManager.device_changed.disconnect(_on_device_changed_tab_glyphs)
+	if ControllerManager.glyphs_changed.is_connected(_on_device_changed_tab_glyphs):
+		ControllerManager.glyphs_changed.disconnect(_on_device_changed_tab_glyphs)
 
 
-func _on_device_changed_tab_glyphs(_using_gamepad: bool) -> void:
+func _on_device_changed_tab_glyphs(_unused: Variant = null) -> void:
+	_sync_controls_mode()
 	call_deferred(&"_position_tab_glyphs")
 
 
@@ -189,15 +200,93 @@ func _add_gamepad_controls() -> void:
 		return
 	var keys: Node = columns.get_child(0)
 	var what: Node = columns.get_child(1)
-	# The keyboard list already has rows called X, Y and B.
-	_add_control_row(keys, what, _new_key_label("GAMEPAD_CONTROL_LIST"), "", 0.0)
+	for child in keys.get_children():
+		if child is Control:
+			_keyboard_control_nodes.append(child as Control)
+	for child in what.get_children():
+		if child is Control:
+			_keyboard_control_nodes.append(child as Control)
 	for row in GAMEPAD_CONTROLS:
 		var cell: Control = _new_key_label(row.get("text", ""))
 		var height := 0.0
 		if row.has("glyphs"):
 			cell = _new_glyph_cell(row.glyphs)
 			height = GLYPH_ROW_HEIGHT
-		_add_control_row(keys, what, cell, row.what, height)
+		var what_label := _add_control_row(keys, what, cell, row.what, height)
+		_gamepad_control_nodes.append(cell)
+		_gamepad_control_nodes.append(what_label)
+
+
+func _setup_invert_controller_display() -> void:
+	if Global.is_mobile or not has_node("%InvertMouseContainer"):
+		return
+	var container := %InvertMouseContainer
+	var orig_label := container.get_node_or_null("Label") as Label
+	_invert_pad_box = HBoxContainer.new()
+	_invert_pad_box.add_theme_constant_override("separation", 16)
+	_invert_pad_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	var prefix := Label.new()
+	prefix.text = "INVERT_CONTROLLER"
+	prefix.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if orig_label != null:
+		prefix.add_theme_font_size_override(&"font_size", orig_label.get_theme_font_size(&"font_size"))
+	_invert_pad_box.add_child(prefix)
+	_invert_glyph_a = GamepadGlyph.new()
+	_invert_glyph_a.glyph = "a"
+	_invert_glyph_a.always_shown = true
+	_invert_glyph_a.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_invert_pad_box.add_child(_invert_glyph_a)
+	var slash := Label.new()
+	slash.text = "/"
+	slash.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if orig_label != null:
+		slash.add_theme_font_size_override(&"font_size", orig_label.get_theme_font_size(&"font_size"))
+	_invert_pad_box.add_child(slash)
+	_invert_glyph_b = GamepadGlyph.new()
+	_invert_glyph_b.glyph = "b"
+	_invert_glyph_b.always_shown = true
+	_invert_glyph_b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_invert_pad_box.add_child(_invert_glyph_b)
+	_invert_pad_box.hide()
+	container.add_child(_invert_pad_box)
+
+
+func _sync_controls_mode() -> void:
+	if Global.is_mobile:
+		return
+	var is_pad := ControllerManager.using_gamepad
+	for n in _keyboard_control_nodes:
+		if is_instance_valid(n):
+			n.visible = not is_pad
+	for n in _gamepad_control_nodes:
+		if is_instance_valid(n):
+			n.visible = is_pad
+	if has_node(CONTROLS_SCROLL_PATH):
+		(get_node(CONTROLS_SCROLL_PATH) as ScrollContainer).scroll_vertical = 0
+	if has_node("%InvertMouseContainer"):
+		var lbl := %InvertMouseContainer.get_node_or_null("Label") as Label
+		if lbl != null:
+			if not is_pad:
+				lbl.text = "INVERT_MOUSE"
+				lbl.show()
+				if _invert_pad_box != null:
+					_invert_pad_box.hide()
+			else:
+				var has_glyphs := ControllerManager.get_glyph_texture("a") != null and ControllerManager.get_glyph_texture("b") != null
+				if has_glyphs and _invert_pad_box != null:
+					lbl.hide()
+					_invert_glyph_a.custom_minimum_size = GamepadGlyph.natural_size("a", 96.0)
+					_invert_glyph_b.custom_minimum_size = GamepadGlyph.natural_size("b", 96.0)
+					_invert_pad_box.show()
+				else:
+					if _invert_pad_box != null:
+						_invert_pad_box.hide()
+					var pair := ControllerManager.get_primary_secondary_labels()
+					var fmt := tr("INVERT_CONTROLLER_TEXT")
+					if fmt == "INVERT_CONTROLLER_TEXT":
+						fmt = "Invert %s/%s"
+					lbl.text = fmt % [pair[0], pair[1]]
+					lbl.show()
 
 
 func _new_key_label(text: String) -> Label:
@@ -221,7 +310,7 @@ func _new_glyph_cell(which: Array) -> Control:
 
 
 func _add_control_row(keys: Node, what: Node, cell: Control, what_text: String,
-		height: float) -> void:
+		height: float) -> Label:
 	cell.custom_minimum_size.y = maxf(cell.custom_minimum_size.y, height)
 	keys.add_child(cell)
 	var what_label := Label.new()
@@ -229,6 +318,7 @@ func _add_control_row(keys: Node, what: Node, cell: Control, what_text: String,
 	what_label.custom_minimum_size.y = height
 	what_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	what.add_child(what_label)
+	return what_label
 
 
 func update_remove_ads_button() -> void:
@@ -320,6 +410,7 @@ func setup_values() -> void:
 	if Global.is_demo:
 		%UnlockVBox.hide()
 		%MiscellaneousLabel.hide()
+	_sync_controls_mode()
 	call_deferred(&"_position_tab_glyphs")
 
 
@@ -409,6 +500,7 @@ func _on_drag_toggled(on: bool) -> void:
 func _on_invert_mouse_toggled(on: bool) -> void:
 	checkbox_sound(on)
 	Profile.set_option("invert_mouse", on)
+	Profile.invert_mouse_changed.emit(on)
 
 
 func _on_language_item_selected(index: int) -> void:

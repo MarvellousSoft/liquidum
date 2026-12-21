@@ -63,6 +63,7 @@ var gamepad_cursor: GamepadGridCursor = null
 var _gamepad_hints: Array[Control] = []
 var _disabled_brushes: Dictionary = {}
 var _selected_cell: RegularCell = null
+var _starting_up := false
 
 func _ready():
 	reset()
@@ -77,11 +78,29 @@ func _enter_tree() -> void:
 	Profile.line_info_changed.connect(_on_line_info_changed)
 	Profile.cell_hint_info_changed.connect(update)
 	Profile.show_grid_preview_changed.connect(_on_show_grid_preview_changed)
+	ControllerManager.device_changed.connect(_on_gamepad_device_changed)
 
 func _exit_tree() -> void:
 	Profile.line_info_changed.disconnect(_on_line_info_changed)
 	Profile.cell_hint_info_changed.disconnect(update)
 	Profile.show_grid_preview_changed.disconnect(_on_show_grid_preview_changed)
+	if ControllerManager.device_changed.is_connected(_on_gamepad_device_changed):
+		ControllerManager.device_changed.disconnect(_on_gamepad_device_changed)
+
+
+func _on_gamepad_device_changed(_is_gamepad: bool) -> void:
+	if _starting_up:
+		_place_startup_indicator()
+
+
+func _place_startup_indicator() -> void:
+	if not ControllerManager.using_gamepad or grid_logic == null or rows <= 0 or columns <= 0:
+		clear_gamepad_selected()
+		return
+	if gamepad_cursor != null and not gamepad_cursor.on_corners():
+		var start_pos := GridModel.WaterPosition.normalized(grid_logic, 0, 0, E.Waters.Single, not editor_mode)
+		gamepad_cursor.pos = start_pos
+		set_gamepad_selected(start_pos.i, start_pos.j, start_pos.loc)
 
 
 func _on_show_grid_preview_changed(_on: bool) -> void:
@@ -143,10 +162,10 @@ func refresh_gamepad_preview() -> void:
 		return
 	if Columns.get_child_count() == 0:
 		return
-	if Profile.get_option("show_grid_preview"):
-		_show_preview(gamepad_cursor.pos.i, gamepad_cursor.pos.j, gamepad_cursor.pos.loc)
-	else:
+	if mouse_hold_status != E.MouseDragState.None or not Profile.get_option("show_grid_preview"):
 		remove_all_preview(false)
+	else:
+		_show_preview(gamepad_cursor.pos.i, gamepad_cursor.pos.j, gamepad_cursor.pos.loc)
 
 
 ## The board fills the middle of the screen, so measuring from its centre puts
@@ -281,12 +300,24 @@ func setup(grid_logic_: GridModel, fast_startup := false) -> void:
 	setup_cell_corners()
 	update()
 	if not editor_mode and not fast_startup:
+		_starting_up = true
 		disable()
+		_place_startup_indicator()
 		await get_tree().create_timer(get_grid_delay(rows, columns)).timeout
+		if not is_instance_valid(self):
+			return
 		AnimPlayer.play("startup")
+		_starting_up = false
 		enable()
+		if ControllerManager.using_gamepad:
+			ControllerManager.call_deferred(&"reset_focus_memory")
 	else:
+		_starting_up = false
 		SizePanel.modulate.a = 1.0
+		if gamepad_cursor != null and grid_logic != null and rows > 0 and columns > 0:
+			gamepad_cursor.pos = GridModel.WaterPosition.normalized(grid_logic, 0, 0, E.Waters.Single, not editor_mode)
+		if ControllerManager.using_gamepad:
+			ControllerManager.call_deferred(&"reset_focus_memory")
 
 func _inner_get_hints(hints: Array[GridModel.LineHint], count_water: Callable, count_boat: Callable) -> Array[GridModel.LineHint]:
 	var ret: Array[GridModel.LineHint] = []
@@ -365,6 +396,7 @@ func setup_cell_corners() -> void:
 
 
 func enable() -> void:
+	_starting_up = false
 	disabled = false
 	for i in rows:
 		for j in columns:

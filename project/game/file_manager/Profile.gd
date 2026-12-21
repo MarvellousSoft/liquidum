@@ -14,6 +14,7 @@ signal thick_walls_mode_toggled(on: bool)
 signal cell_hint_info_changed()
 signal hide_unknown_changed(on: bool)
 signal show_grid_preview_changed(on: bool)
+signal invert_mouse_changed(on: bool)
 
 const LANGUAGES = [
 	"",

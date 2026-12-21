@@ -199,6 +199,22 @@ func _invalidate_glyphs() -> void:
 	glyphs_changed.emit()
 
 
+func get_primary_secondary_labels() -> PackedStringArray:
+	var name_lc := ""
+	var dev := active_device
+	if dev < 0:
+		var pads := Input.get_connected_joypads()
+		if not pads.is_empty():
+			dev = pads[0]
+	if dev >= 0:
+		name_lc = Input.get_joy_name(dev).to_lower()
+	if name_lc.contains("ps4") or name_lc.contains("ps5") or name_lc.contains("playstation") or name_lc.contains("dualshock") or name_lc.contains("dualsense") or name_lc.contains("sony"):
+		return PackedStringArray(["X", "O"])
+	if name_lc.contains("switch") or name_lc.contains("nintendo") or name_lc.contains("joy-con") or name_lc.contains("pro controller"):
+		return PackedStringArray(["B", "A"])
+	return PackedStringArray(["A", "B"])
+
+
 func _bind_gamepad_buttons() -> void:
 	for action in GAMEPAD_BUTTON_BINDINGS:
 		var button: JoyButton = GAMEPAD_BUTTON_BINDINGS[action]

@@ -74,6 +74,7 @@ func _ready():
 	%PanelContainer.visible = true
 	%MarkerContainer.visible = false
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)
+	Profile.invert_mouse_changed.connect(_on_invert_mouse_changed)
 	ControllerManager.device_changed.connect(_on_device_changed)
 	_on_dark_mode_changed(Profile.get_option("dark_mode"))
 	setup(editor_mode, false)
@@ -86,6 +87,12 @@ func _ready():
 func _exit_tree() -> void:
 	if ControllerManager.device_changed.is_connected(_on_device_changed):
 		ControllerManager.device_changed.disconnect(_on_device_changed)
+	if Profile.invert_mouse_changed.is_connected(_on_invert_mouse_changed):
+		Profile.invert_mouse_changed.disconnect(_on_invert_mouse_changed)
+
+
+func _on_invert_mouse_changed(_on: bool) -> void:
+	_update_brush_glyphs()
 
 
 func _on_device_changed(_using_gamepad: bool) -> void:
@@ -220,12 +227,15 @@ func _update_brush_glyphs() -> void:
 	if _brush_glyphs.is_empty():
 		return
 	var selected := _selected_brush()
+	var inverted: bool = not Global.is_mobile and Profile.get_option("invert_mouse")
+	var primary_glyph := "b" if inverted else "a"
+	var secondary_glyph := "a" if inverted else "b"
 	if editor_mode:
 		var alt := E.BrushMode.Water if selected == E.BrushMode.Boat else E.BrushMode.Boat
 		for brush in _brush_glyphs:
 			var g: GamepadGlyph = _brush_glyphs[brush]
 			if brush == selected:
-				g.glyph = "a"
+				g.glyph = primary_glyph
 				g.active = true
 			elif brush == alt:
 				g.glyph = "x"
@@ -234,8 +244,8 @@ func _update_brush_glyphs() -> void:
 				g.active = false
 		return
 	var fixed_map := {
-		E.BrushMode.Water: "a",
-		E.BrushMode.NoWater: "b",
+		E.BrushMode.Water: primary_glyph,
+		E.BrushMode.NoWater: secondary_glyph,
 		E.BrushMode.Boat: "x",
 		E.BrushMode.NoBoat: "y",
 	}
