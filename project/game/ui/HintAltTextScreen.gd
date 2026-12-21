@@ -14,6 +14,8 @@ func open(initial_text: String = "") -> Variant: # null on cancel, or String oth
 	show()
 	AltText.grab_focus()
 	AltText.select_all()
+	if ControllerManager.using_gamepad or SteamManager.is_steam_deck():
+		ControllerManager.begin_text_edit(AltText)
 	
 	var result = await completed
 	hide()

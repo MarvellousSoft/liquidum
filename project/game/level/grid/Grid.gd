@@ -64,6 +64,52 @@ class WaterPosition:
 				return 2 * j + 1
 	func to_ij2() -> Vector2i:
 		return Vector2i(i, j2())
+	func equals(other: WaterPosition) -> bool:
+		return other != null and i == other.i and j == other.j and loc == other.loc
+	static func normalized(grid: GridModel, oi: int, oj: int, oloc: E.Waters, skip_half_blocks := true) -> WaterPosition:
+		var ci := clampi(oi, 0, grid.rows() - 1)
+		var cj := clampi(oj, 0, grid.cols() - 1)
+		var cell := grid.get_cell(ci, cj)
+		if cell.cell_type() == E.CellType.Single:
+			return WaterPosition.new(ci, cj, E.Waters.Single)
+		var waters := cell.waters()
+		var corner: E.Corner
+		if oloc != E.Waters.Single and waters.has(oloc):
+			corner = oloc as E.Corner
+		else:
+			corner = waters[0] as E.Corner
+		if skip_half_blocks and cell.block_at(corner):
+			var alt := E.corner_matching(corner)
+			if not cell.block_at(alt):
+				corner = alt
+		return WaterPosition.new(ci, cj, corner as E.Waters)
+	func step(grid: GridModel, dir: E.Side, wrap := true, skip_half_blocks := true) -> WaterPosition:
+		var cell := grid.get_cell(i, j)
+		var ctype := cell.cell_type()
+		if ctype != E.CellType.Single and loc != E.Waters.Single:
+			var corner := loc as E.Corner
+			if not E.corner_is_side(corner, dir):
+				var other := E.corner_matching(corner)
+				if not skip_half_blocks or not cell.block_at(other):
+					return WaterPosition.new(i, j, other as E.Waters)
+		var d := E.side_to_vec(dir)
+		var ni := i + d.x
+		var nj := j + d.y
+		if ni < 0 or ni >= grid.rows() or nj < 0 or nj >= grid.cols():
+			if not wrap:
+				return null
+			ni = posmod(ni, grid.rows())
+			nj = posmod(nj, grid.cols())
+		var next_cell := grid.get_cell(ni, nj)
+		var next_type := next_cell.cell_type()
+		if next_type == E.CellType.Single:
+			return WaterPosition.new(ni, nj, E.Waters.Single)
+		var entry := E.diag_to_corner(next_type, E.opposite_side(dir))
+		if skip_half_blocks and next_cell.block_at(entry):
+			var alt := E.corner_matching(entry)
+			if not next_cell.block_at(alt):
+				entry = alt
+		return WaterPosition.new(ni, nj, E.corner_to_waters(entry, next_type))
 
 class CellHints:
 	var adj_water_count: float

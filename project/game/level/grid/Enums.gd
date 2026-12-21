@@ -100,3 +100,29 @@ func mirror_horizontal_corner(c: E.Corner) -> E.Corner:
 			return E.Corner.BottomLeft
 	assert(false)
 	return E.Corner.TopLeft
+
+func opposite_side(side: E.Side) -> E.Side:
+	match side:
+		E.Side.Top:
+			return E.Side.Bottom
+		E.Side.Bottom:
+			return E.Side.Top
+		E.Side.Left:
+			return E.Side.Right
+		E.Side.Right:
+			return E.Side.Left
+	assert(false, "Invalid side")
+	return E.Side.Top
+
+func side_to_vec(side: E.Side) -> Vector2i:
+	match side:
+		E.Side.Top:
+			return Vector2i(-1, 0)
+		E.Side.Bottom:
+			return Vector2i(1, 0)
+		E.Side.Left:
+			return Vector2i(0, -1)
+		E.Side.Right:
+			return Vector2i(0, 1)
+	assert(false, "Invalid side")
+	return Vector2i.ZERO

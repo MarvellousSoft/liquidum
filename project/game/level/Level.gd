@@ -112,8 +112,8 @@ var recurring_marathon_left := -1
 
 
 func _ready():
-	if not Global.is_mobile:
-		GamepadGlyph.pin_to(%BackButton, "b")
+	if not Global.is_mobile and has_node("%PaintManager"):
+		%PaintManager.gamepad_eraser_toggle.connect(%BrushPicker.switch_eraser_mode)
 	Global.dev_mode_toggled.connect(_on_dev_mode_toggled)
 	Profile.show_timer_changed.connect(_on_show_timer_changed)
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)
@@ -271,8 +271,33 @@ func _notification(what: int) -> void:
 		_back_logic()
 
 func _unhandled_input(event):
+	if event is InputEventJoypadButton and event.pressed:
+		var btn := (event as InputEventJoypadButton).button_index
+		if btn == JOY_BUTTON_START and not game_won and not Settings.is_disabled and not %TutorialDisplay.active and not ConfirmationScreen.active:
+			Settings.toggle_pause()
+			accept_event()
+			return
+		if btn == JOY_BUTTON_LEFT_STICK and ControllerManager.using_gamepad and not game_won and not Settings.active and not %TutorialDisplay.active and not %PaintManager.active:
+			if GridNode.has_focus():
+				var target: Control = BrushPicker.get_focus_target()
+				if target == null:
+					target = BackButton
+				if target != null and is_instance_valid(target):
+					ControllerManager.refresh_focus_scope()
+					target.grab_focus()
+			elif not GridNode.disabled:
+				ControllerManager.refresh_focus_scope()
+				GridNode.grab_focus()
+			accept_event()
+			return
 	if event.is_action_pressed("return"):
-		_back_logic()
+		if Settings.active or %TutorialDisplay.active:
+			_back_logic()
+		elif ControllerManager.using_gamepad and not game_won and not GridNode.disabled and not GridNode.has_focus():
+			ControllerManager.refresh_focus_scope()
+			GridNode.grab_focus()
+		else:
+			_back_logic()
 
 func _on_input_fallback_gui_input(event: InputEvent) -> void:
 	if Global.is_mobile and event.is_pressed() and event is InputEventMouseButton:
@@ -363,6 +388,8 @@ func setup(try_load := true) -> void:
 		if e_boats <= 0 and grid.row_hints().all(no_boat_hint) and grid.col_hints().all(no_boat_hint):
 			BrushPicker.disable_brush(E.BrushMode.Boat)
 			BrushPicker.disable_brush(E.BrushMode.NoBoat)
+			GridNode.set_brush_enabled(E.BrushMode.Boat, false)
+			GridNode.set_brush_enabled(E.BrushMode.NoBoat, false)
 		if is_campaign_level():
 			if section_number == 1 and level_number == 1:
 				BrushPicker.hide()
@@ -632,8 +659,9 @@ func win() -> void:
 		# Waiting for the animation to fade the button in: there is nothing to
 		# put a ring around until it has.
 		await get_tree().create_timer(0.4).timeout
-		ControllerManager.refresh_focus_scope()
-		%ContinueButton.grab_focus()
+		if is_inside_tree() and ControllerManager.using_gamepad:
+			ControllerManager.refresh_focus_scope()
+			%ContinueButton.grab_focus()
 
 func _set_brush_cursor() -> void:
 	if %PaintManager.active:
@@ -647,6 +675,9 @@ func _on_brush_picker_brushed_picked(mode : E.BrushMode) -> void:
 	GridNode.set_brush_mode(mode)
 	GridNode.remove_all_preview()
 	_set_brush_cursor()
+	if ControllerManager.using_gamepad and not GridNode.disabled:
+		ControllerManager.refresh_focus_scope()
+		GridNode.grab_focus()
 
 
 func _on_grid_updated() -> void:
@@ -1187,13 +1218,16 @@ func _on_dev_buttons_mirror_vertical():
 
 
 func _on_brush_picker_marker_button_toggled(on):
-	%PaintManager.active = on
 	if on:
 		GridNode.disable()
 	else:
 		GridNode.enable()
+	%PaintManager.active = on
 	_set_brush_cursor()
 	%PaintManager.apply_cooldown()
+	if not on and ControllerManager.using_gamepad and not GridNode.disabled:
+		ControllerManager.refresh_focus_scope()
+		GridNode.grab_focus()
 
 
 func _on_brush_picker_clear_markers():

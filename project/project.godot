@@ -28,7 +28,7 @@ config/project_settings_override.mobile="res://override_mobile.cfg"
 
 [autoload]
 
-LocalizationManager="*uid://ctmpwy7f30h3w"
+LocalizationManager="*res://addons/localization_editor/LocalizationManager.gd"
 Global="*res://game/Global.gd"
 AudioManager="*res://audio/AudioManager.tscn"
 TransitionManager="*res://game/ui/TransitionManager.tscn"
@@ -36,7 +36,7 @@ FileManager="*res://game/file_manager/FileManager.gd"
 Profile="*res://game/file_manager/Profile.gd"
 E="*res://game/level/grid/Enums.gd"
 GooglePlayGameServices="*res://game/mobile/GooglePlayGameServices.gd"
-PlayFabManager="*uid://db123v1d14g2b"
+PlayFabManager="*res://addons/godot-playfab/PlayFabManager.gd"
 Background="*res://game/ui/Background.tscn"
 ConfirmationScreen="*res://game/ui/ConfirmationScreen.tscn"
 GeneratingLevel="*res://game/ui/GeneratingLevel.tscn"
@@ -49,7 +49,7 @@ BlueFilter="*res://game/ui/BlueFilter.tscn"
 FacebookManager="*res://game/ads/FacebookManager.gd"
 NotificationManager="*res://game/mobile/NotificationManager.gd"
 PaletteShader="*res://game/ui/PaletteShader.tscn"
-StoreIntegrations="*uid://qmy5eq5acehq"
+StoreIntegrations="*res://addons/store_integrations/StoreIntegrationsAPI.gd"
 IosFacebookManager="*res://game/ads/IosFacebookManager.gd"
 HintAltTextScreen="*res://game/ui/HintAltTextScreen.tscn"
 ControllerManager="*res://game/ui/ControllerManager.gd"
@@ -83,7 +83,7 @@ movie_writer/movie_file="C:/Users/yanco/Documents/Code/puzzle-aqua/project/video
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/godot-playfab/plugin.cfg", "res://addons/localization_editor/plugin.cfg", "res://addons/store_integrations/plugin.cfg")
+enabled=PackedStringArray("res://addons/godot-playfab/plugin.cfg", "res://addons/godot_mcp/plugin.cfg", "res://addons/localization_editor/plugin.cfg", "res://addons/store_integrations/plugin.cfg")
 
 [facebook]
 

@@ -1907,3 +1907,113 @@ L.L.L._."""
 	var solver := SolverModel.new()
 	var res := solver.full_solve(g, all_strategies(), func(): return false)
 	fail_later_if(res != SolverModel.SolveResult.SolvedUnique)
+
+func _check_pos(got: GridModel.WaterPosition, ei: int, ej: int, eloc: E.Waters) -> void:
+	if got == null or got.i != ei or got.j != ej or got.loc != eloc:
+		print("Expected (%d, %d, %d), got %s" % [ei, ej, eloc, "null" if got == null else "(%d, %d, %d)" % [got.i, got.j, got.loc]])
+		fail_later_if(true)
+
+func test_cell_selection_wrapping() -> void:
+	var g := str_grid("""
+	......
+	......
+	......
+	......
+	......
+	......""")
+	var p := GridModel.WaterPosition.new(0, 0, E.Waters.Single)
+	_check_pos(p.step(g, Left, true), 0, 2, E.Waters.Single)
+	_check_pos(p.step(g, Top, true), 2, 0, E.Waters.Single)
+	_check_pos(p.step(g, Right, true), 0, 1, E.Waters.Single)
+	_check_pos(p.step(g, Bottom, true), 1, 0, E.Waters.Single)
+	var br := GridModel.WaterPosition.new(2, 2, E.Waters.Single)
+	_check_pos(br.step(g, Right, true), 2, 0, E.Waters.Single)
+	_check_pos(br.step(g, Bottom, true), 0, 2, E.Waters.Single)
+	# wrap = false returns null at all four borders
+	fail_later_if(p.step(g, Left, false) != null)
+	fail_later_if(p.step(g, Top, false) != null)
+	fail_later_if(br.step(g, Right, false) != null)
+	fail_later_if(br.step(g, Bottom, false) != null)
+
+func test_cell_selection_diagonals() -> void:
+	# Row 0: /  ╲
+	# Row 1: ╲  /
+	var g := str_grid("""
+	....
+	./.╲
+	....
+	.╲./""")
+	# / cell (0,0): TopLeft <-> BottomRight horizontally AND vertically
+	var tl := GridModel.WaterPosition.new(0, 0, E.Waters.TopLeft)
+	var br := GridModel.WaterPosition.new(0, 0, E.Waters.BottomRight)
+	_check_pos(tl.step(g, Right, true), 0, 0, E.Waters.BottomRight)
+	_check_pos(tl.step(g, Bottom, true), 0, 0, E.Waters.BottomRight)
+	_check_pos(br.step(g, Left, true), 0, 0, E.Waters.TopLeft)
+	_check_pos(br.step(g, Top, true), 0, 0, E.Waters.TopLeft)
+	# Transition from / (0,0) BottomRight right into ╲ (0,1) BottomLeft
+	_check_pos(br.step(g, Right, true), 0, 1, E.Waters.BottomLeft)
+	# ╲ cell (0,1): BottomLeft <-> TopRight horizontally AND vertically
+	var bl01 := GridModel.WaterPosition.new(0, 1, E.Waters.BottomLeft)
+	var tr01 := GridModel.WaterPosition.new(0, 1, E.Waters.TopRight)
+	_check_pos(bl01.step(g, Right, true), 0, 1, E.Waters.TopRight)
+	_check_pos(bl01.step(g, Top, true), 0, 1, E.Waters.TopRight)
+	_check_pos(tr01.step(g, Left, true), 0, 1, E.Waters.BottomLeft)
+	_check_pos(tr01.step(g, Bottom, true), 0, 1, E.Waters.BottomLeft)
+	# Vertical transitions across / and ╲
+	_check_pos(br.step(g, Bottom, true), 1, 0, E.Waters.TopRight)
+	_check_pos(tr01.step(g, Top, true), 1, 1, E.Waters.BottomRight)
+	# Wrapping off left border of / (0,0) TopLeft lands on (0,1) TopRight
+	_check_pos(tl.step(g, Left, true), 0, 1, E.Waters.TopRight)
+	# 1x1 / and ╲ wraparound
+	var g_inc := str_grid("""
+	..
+	./""")
+	var inc_tl := GridModel.WaterPosition.new(0, 0, E.Waters.TopLeft)
+	_check_pos(inc_tl.step(g_inc, Left, true), 0, 0, E.Waters.BottomRight)
+	_check_pos(inc_tl.step(g_inc, Top, true), 0, 0, E.Waters.BottomRight)
+	var g_dec := str_grid("""
+	..
+	.╲""")
+	var dec_bl := GridModel.WaterPosition.new(0, 0, E.Waters.BottomLeft)
+	_check_pos(dec_bl.step(g_dec, Left, true), 0, 0, E.Waters.TopRight)
+	_check_pos(dec_bl.step(g_dec, Bottom, true), 0, 0, E.Waters.TopRight)
+
+func test_cell_selection_half_blocks() -> void:
+	# (0,0): / with TopLeft blocked (#.)
+	# (0,1): ╲ with TopRight blocked (.#)
+	# (0,2): full block (##)
+	var g := str_grid("""
+	#..###
+	./.╲..""")
+	# Starting at (0,0) BottomRight, moving Left skips blocked TopLeft and wraps to (0,2)
+	var br00 := GridModel.WaterPosition.new(0, 0, E.Waters.BottomRight)
+	_check_pos(br00.step(g, Left, true, true), 0, 2, E.Waters.Single)
+	# With skip_half_blocks = false, it enters the blocked TopLeft half
+	_check_pos(br00.step(g, Left, true, false), 0, 0, E.Waters.TopLeft)
+	# Entering (0,1) from (0,2) Left lands on BottomLeft because TopRight is blocked
+	var fb := GridModel.WaterPosition.new(0, 2, E.Waters.Single)
+	_check_pos(fb.step(g, Left, true, true), 0, 1, E.Waters.BottomLeft)
+	_check_pos(fb.step(g, Left, true, false), 0, 1, E.Waters.TopRight)
+	# Normalized avoids blocked half when skip_half_blocks = true
+	_check_pos(GridModel.WaterPosition.normalized(g, 0, 0, E.Waters.TopLeft, true), 0, 0, E.Waters.BottomRight)
+	_check_pos(GridModel.WaterPosition.normalized(g, 0, 0, E.Waters.TopLeft, false), 0, 0, E.Waters.TopLeft)
+
+func test_cell_selection_reversibility() -> void:
+	var g := str_grid("""
+	......
+	./...╲
+	......
+	.╲./..
+	......
+	...╲./""")
+	for i in g.rows():
+		for j in g.cols():
+			var cell := g.get_cell(i, j)
+			for w in cell.waters():
+				var p := GridModel.WaterPosition.new(i, j, w)
+				for dir in [Top, Bottom, Left, Right]:
+					var fwd := p.step(g, dir, true, true)
+					var back := fwd.step(g, E.opposite_side(dir), true, true)
+					if not back.equals(p):
+						print("Not reversible: (%d,%d,%d) dir=%d -> (%d,%d,%d) -> (%d,%d,%d)" % [p.i, p.j, p.loc, dir, fwd.i, fwd.j, fwd.loc, back.i, back.j, back.loc])
+						fail_later_if(true)

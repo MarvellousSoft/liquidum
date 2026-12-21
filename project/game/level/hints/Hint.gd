@@ -49,7 +49,8 @@ var alt_text := ""
 var grid
 
 func _ready():
-	add_to_group(ControllerManager.FOCUSABLE_GROUP)
+	if not is_cell_hint:
+		add_to_group(ControllerManager.FOCUSABLE_GROUP)
 	# Nothing draws a ring around a plain Control, so it lights itself up.
 	focus_entered.connect(_on_gamepad_focus_changed)
 	focus_exited.connect(_on_gamepad_focus_changed)
@@ -275,7 +276,7 @@ func _on_gui_input(event):
 
 
 func _on_gamepad_button(button: int) -> void:
-	if button == GamepadGridCursor.SECONDARY_BUTTON:
+	if button == GamepadGridCursor.SECONDARY_BUTTON or button == GamepadGridCursor.ALT_PRIMARY_BUTTON:
 		toggle_fade()
 		accept_event()
 	elif button == GamepadGridCursor.PRIMARY_BUTTON and can_fill_line():

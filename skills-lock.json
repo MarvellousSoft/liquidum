@@ -1,0 +1,26 @@
+{
+  "skills": {
+    "godot-expert": {
+      "commit": "130c07407dc25a1c0368770eeeb2e2b3aad896c1",
+      "computedHash": "4aadb9775f94e9431a926d4449c18fe668bc5cf689d67d802822ed243fb12d5a",
+      "skillPath": "skills/godot-expert/SKILL.md",
+      "source": "hybridindie/godot-mcp",
+      "sourceType": "github"
+    },
+    "godot-getting-started": {
+      "commit": "130c07407dc25a1c0368770eeeb2e2b3aad896c1",
+      "computedHash": "7ac6f6474c7b6c64a16416472125754ca45750b6d84bf331b604799de1a5c27f",
+      "skillPath": "skills/godot-getting-started/SKILL.md",
+      "source": "hybridindie/godot-mcp",
+      "sourceType": "github"
+    },
+    "godot-playtest-and-debug": {
+      "commit": "130c07407dc25a1c0368770eeeb2e2b3aad896c1",
+      "computedHash": "8eadb15a42faf8653ed4492bf3888ead80b2a9909323bd913c6d2d5ae7146bb0",
+      "skillPath": "skills/godot-playtest-and-debug/SKILL.md",
+      "source": "hybridindie/godot-mcp",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -1,8 +1,10 @@
 extends Node
 
 signal overlay_toggled(on: bool)
+signal input_devices_changed()
 
 var enabled := true
+var input_enabled := false
 const APP_ID := 2716690
 var steam := Steam
 # This is used to globally wipe stats if necessary. Use with care.
@@ -39,6 +41,12 @@ func _ready() -> void:
 	if Global.is_mobile:
 		enabled = false
 	else:
+		input_enabled = steam.inputInit(false)
+		if input_enabled:
+			steam.input_device_connected.connect(_on_input_device_event)
+			steam.input_device_disconnected.connect(_on_input_device_event)
+			steam.input_configuration_loaded.connect(_on_input_config_loaded)
+			steam.input_gamepad_slot_change.connect(_on_input_gamepad_slot_change)
 		if STATS_VERSION != SteamManager.steam.getStatInt("version"):
 			print("Resetting all stats!")
 			SteamManager.steam.resetAllStats(false)
@@ -59,6 +67,9 @@ func _notification(what: int) -> void:
 		return
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		store_stats()
+		if input_enabled:
+			SteamManager.steam.inputShutdown()
+			input_enabled = false
 		SteamManager.steam.steamShutdown()
 
 
@@ -130,6 +141,15 @@ func _on_dlc_installed(app_id: int) -> void:
 
 func _on_overlay_toggled(on: bool, _user_initiated: bool, _app_id: int) -> void:
 	overlay_toggled.emit(on)
+
+func _on_input_device_event(_input_handle: int) -> void:
+	input_devices_changed.emit()
+
+func _on_input_config_loaded(_app_id: int, _device_handle: int, _config_data: Variant) -> void:
+	input_devices_changed.emit()
+
+func _on_input_gamepad_slot_change(_app_id: int, _device_handle: int, _device_type: int, _old_slot: int, _new_slot: int) -> void:
+	input_devices_changed.emit()
 
 # Safe to call even if Steam is disabled
 func overlay_or_browser(url: String) -> void:

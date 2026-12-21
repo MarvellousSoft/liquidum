@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+signal gamepad_eraser_toggle()
+
 const COOLDOWN = 0.15
 const THRESHOLDS = {
 	"desktop": {
@@ -168,9 +170,20 @@ func _move_gamepad_cursor(dt: float) -> void:
 
 
 func _gamepad_input(event: InputEvent) -> void:
+	if event is InputEventJoypadMotion:
+		var motion := event as InputEventJoypadMotion
+		if motion.axis == JOY_AXIS_LEFT_X or motion.axis == JOY_AXIS_LEFT_Y:
+			get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventJoypadButton):
 		return
-	if (event as InputEventJoypadButton).button_index != GAMEPAD_DRAW_BUTTON:
+	var button := (event as InputEventJoypadButton).button_index
+	if button == JOY_BUTTON_B:
+		if event.pressed:
+			gamepad_eraser_toggle.emit()
+		get_viewport().set_input_as_handled()
+		return
+	if button != GAMEPAD_DRAW_BUTTON:
 		return
 	if event.pressed:
 		_gamepad_drawing = true

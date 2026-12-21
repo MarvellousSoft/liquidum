@@ -24,12 +24,14 @@ signal quitting
 const GAMEPAD_CONTROLS := [
 	{"text": "PAD_DPAD", "what": "PAD_MOVE"},
 	{"glyphs": ["a"], "what": "PLACE_BRUSH"},
-	{"glyphs": ["x"], "what": "PLACE_NOWATER"},
-	{"glyphs": ["y"], "what": "PLACE_BOAT"},
-	{"glyphs": ["lb", "rb"], "what": "CHANGE_BRUSH"},
-	{"glyphs": ["lt", "rt"], "what": "PAD_UNDO_REDO"},
+	{"glyphs": ["b"], "what": "PLACE_NOWATER"},
+	{"glyphs": ["x"], "what": "PLACE_BOAT"},
+	{"glyphs": ["y"], "what": "PLACE_NOBOAT"},
+	{"glyphs": ["lb", "rb"], "what": "PAD_UNDO_REDO"},
+	{"glyphs": ["r3"], "what": "SHOW_PREVIEW"},
+	{"glyphs": ["l3"], "what": "PAD_TOOLBAR"},
+	{"glyphs": ["start"], "what": "SETTINGS_CONTROL"},
 	{"glyphs": ["back"], "what": "TOGGLE_MARKER_MODE"},
-	{"glyphs": ["b"], "what": "BACK"},
 	{"text": "PAD_LEFT_STICK", "what": "PAD_PENCIL_TIP"},
 	{"glyphs": ["a"], "what": "PAD_WALL"},
 ]
@@ -38,13 +40,19 @@ const GAMEPAD_CONTROLS := [
 const GLYPH_ROW_HEIGHT := 110.0
 
 const CONTROL_COLUMNS := "Settings/CenterContainer/VBoxContainer/TabContainer/CONTROLS/VBox/Controls/ScrollContainer/HBoxContainer"
+const CONTROLS_SCROLL_PATH := "Settings/CenterContainer/VBoxContainer/TabContainer/CONTROLS/VBox/Controls/ScrollContainer"
+const TAB_CONTAINER_PATH := "Settings/CenterContainer/VBoxContainer/TabContainer"
 
 var active := false
 var is_disabled := false
 
 func _ready():
 	$Settings.add_to_group(ControllerManager.MODAL_GROUP)
+	if not Global.is_mobile:
+		GamepadGlyph.pin_below(PauseButton, "start", 140.0)
 	_add_gamepad_controls()
+	if not Global.is_mobile and has_node(CONTROLS_SCROLL_PATH):
+		get_node(CONTROLS_SCROLL_PATH).add_to_group(ControllerManager.FOCUSABLE_GROUP)
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)
 	_on_dark_mode_changed(Profile.get_option("dark_mode"))
 	TitleContainer.hide()
@@ -64,6 +72,21 @@ func _ready():
 
 
 ## Mobile lays the same list out as one grid, so it is left alone.
+func _input(event: InputEvent) -> void:
+	if not active or Global.is_mobile:
+		return
+	if event is InputEventJoypadButton and event.pressed:
+		var btn := (event as InputEventJoypadButton).button_index
+		if (btn == JOY_BUTTON_LEFT_SHOULDER or btn == JOY_BUTTON_RIGHT_SHOULDER) and has_node(TAB_CONTAINER_PATH):
+			var tabs := get_node(TAB_CONTAINER_PATH) as TabContainer
+			var count := tabs.get_tab_count()
+			if count > 0:
+				var delta := -1 if btn == JOY_BUTTON_LEFT_SHOULDER else 1
+				tabs.current_tab = posmod(tabs.current_tab + delta, count)
+				ControllerManager.call_deferred(&"refresh_focus_scope")
+			get_viewport().set_input_as_handled()
+
+
 func _add_gamepad_controls() -> void:
 	if Global.is_mobile or not has_node(CONTROL_COLUMNS):
 		return

@@ -528,3 +528,4 @@ PAD_BACK_BUTTON,Back / Select,Back / Select,Back / Select
 PAD_LEFT_STICK,Left stick,Analógico esquerdo,Analógico esquerdo
 PAD_PENCIL_TIP,Move the pencil tip in paint mode,Move a ponta do lápis no modo de pintura,Move a ponta do lápis no modo de pintura
 PAD_WALL,Hold and move to draw a wall (editor),Segure e mova para desenhar uma parede (editor),Segure e mova para desenhar uma parede (editor)
+PAD_TOOLBAR,Switch between board and toolbar,Alternar entre tabuleiro e barra,Alternar entre tabuleiro e barra

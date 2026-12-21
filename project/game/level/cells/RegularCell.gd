@@ -142,11 +142,90 @@ var levels = {
 	E.Waters.BottomRight: 0.0,
 }
 
+class ControllerSelect extends Control:
+	var shape: int = E.None
+	var fill_color := Color(0.14, 0.56, 0.84, 0.26)
+	var stroke_color := Color(0.055, 0.36, 0.62, 0.92)
+
+	func set_shape(which: int) -> void:
+		if shape == which and visible == (which != E.None):
+			return
+		shape = which
+		visible = (which != E.None)
+		queue_redraw()
+
+	func _draw() -> void:
+		if shape == E.None:
+			return
+		if shape == E.Waters.Single:
+			var style := StyleBoxFlat.new()
+			style.bg_color = fill_color
+			style.border_color = stroke_color
+			style.set_border_width_all(22)
+			style.set_corner_radius_all(44)
+			style.corner_detail = 16
+			style.anti_aliasing = true
+			draw_style_box(style, Rect2(24.0, 24.0, 452.0, 452.0))
+			return
+		var pts := _triangle_points(shape)
+		if pts.is_empty():
+			return
+		var rounded := _round_polygon(pts, 30.0)
+		draw_colored_polygon(rounded, fill_color)
+		var outline := rounded.duplicate()
+		outline.append(rounded[0])
+		draw_polyline(outline, stroke_color, 22.0, true)
+
+	func _triangle_points(which: int) -> PackedVector2Array:
+		var m := 28.0
+		var h := 500.0 - m
+		var diag_in := 36.0
+		match which:
+			E.Waters.TopLeft:
+				return PackedVector2Array([Vector2(m, m), Vector2(h - diag_in, m), Vector2(m, h - diag_in)])
+			E.Waters.TopRight:
+				return PackedVector2Array([Vector2(m + diag_in, m), Vector2(h, m), Vector2(h, h - diag_in)])
+			E.Waters.BottomRight:
+				return PackedVector2Array([Vector2(h, m + diag_in), Vector2(h, h), Vector2(m + diag_in, h)])
+			E.Waters.BottomLeft:
+				return PackedVector2Array([Vector2(m, m + diag_in), Vector2(h - diag_in, h), Vector2(m, h)])
+		return PackedVector2Array()
+
+	func _round_polygon(pts: PackedVector2Array, radius: float) -> PackedVector2Array:
+		var out := PackedVector2Array()
+		var n := pts.size()
+		for i in n:
+			var prev := pts[(i + n - 1) % n]
+			var curr := pts[i]
+			var next := pts[(i + 1) % n]
+			var v1 := (prev - curr).normalized()
+			var v2 := (next - curr).normalized()
+			var r := minf(radius, minf(curr.distance_to(prev), curr.distance_to(next)) * 0.4)
+			var p1 := curr + v1 * r
+			var p2 := curr + v2 * r
+			var steps := 6
+			for s in steps + 1:
+				var t := float(s) / float(steps)
+				var u := 1.0 - t
+				out.append(u * u * p1 + 2.0 * u * t * curr + t * t * p2)
+		return out
+
+
+var _controller_select: ControllerSelect = null
+
+
 func _ready():
 	Profile.dark_mode_toggled.connect(update_dark_mode)
 	Profile.thick_walls_mode_toggled.connect(update_thick_walls)
 	Profile.palette_changed.connect(update_nowater)
 	Highlight.modulate.a = 0.0
+	_controller_select = ControllerSelect.new()
+	_controller_select.name = "ControllerSelect"
+	_controller_select.size = Vector2(500.0, 500.0)
+	_controller_select.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_controller_select.visible = false
+	add_child(_controller_select)
+	move_child(_controller_select, $Blocks.get_index() + 1)
 	for water in Waters.values():
 		water.material = Global.get_water_shader(0.0)
 	for preview in Previews.values():
@@ -186,8 +265,14 @@ func enable():
 func disable():
 	disabled = true
 	highlight = false
+	set_controller_selected(E.None)
 	for button in Buttons.values():
 		button.disabled = true
+
+
+func set_controller_selected(which: int) -> void:
+	if _controller_select != null:
+		_controller_select.set_shape(which)
 
 
 func update_dark_mode(is_dark : bool) -> void:
@@ -203,6 +288,14 @@ func update_dark_mode(is_dark : bool) -> void:
 		preview.self_modulate = colors.preview
 	for content in NoContent.values():
 		content.boat.self_modulate = colors.dark
+	if _controller_select != null:
+		if is_dark:
+			_controller_select.fill_color = Color(0.24, 0.76, 0.92, 0.24)
+			_controller_select.stroke_color = Color(0.48, 0.92, 1.0, 0.92)
+		else:
+			_controller_select.fill_color = Color(0.14, 0.56, 0.84, 0.26)
+			_controller_select.stroke_color = Color(0.055, 0.36, 0.62, 0.92)
+		_controller_select.queue_redraw()
 
 
 func update_thick_walls(is_thick : bool) -> void:

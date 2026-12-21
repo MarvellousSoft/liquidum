@@ -25,14 +25,8 @@ const MARKER_SIZES = [
 	},
 ]
 const MARKER_COLORS = [Color(1.0,0.416,0.416), Color(0.1,0.2,1.0), Color(1.0,0.95,0.45), Color("#3adc6b")]
-const GLYPH_SIZE := 105.0
-const GLYPH_MARGIN := 10.0
-## Brushes with a button of their own. A places whichever is selected, so its
-## glyph follows the selection instead.
-const BRUSH_GLYPHS := {
-	E.BrushMode.NoWater: "x",
-	E.BrushMode.Boat: "y",
-}
+const GLYPH_SIZE := 85.0
+const GLYPH_MARGIN := 8.0
 
 signal brushed_picked(mode : E.BrushMode)
 signal marker_button_toggled(on : bool)
@@ -90,15 +84,45 @@ func _build_gamepad_glyphs() -> void:
 		return
 	for brush in Buttons:
 		var button: Control = Buttons[brush]
-		var glyph := _new_glyph(BRUSH_GLYPHS.get(brush, "a"))
+		var glyph := _new_glyph("a")
 		button.add_child(glyph)
-		glyph.position = button.custom_minimum_size - Vector2.ONE * (GLYPH_SIZE + GLYPH_MARGIN)
+		glyph.anchor_left = 1.0
+		glyph.anchor_right = 1.0
+		glyph.anchor_top = 1.0
+		glyph.anchor_bottom = 1.0
+		var wanted := GamepadGlyph.natural_size("a", GLYPH_SIZE)
+		glyph.offset_left = -wanted.x - GLYPH_MARGIN
+		glyph.offset_right = -GLYPH_MARGIN
+		glyph.offset_top = -wanted.y - GLYPH_MARGIN
+		glyph.offset_bottom = -GLYPH_MARGIN
 		_brush_glyphs[brush] = glyph
+	# Anchor LB/RB directly under MarkerColor (no per-frame _process polling).
+	var marker_color := %MarkerColor as Control
+	var cap_size := GamepadGlyph.natural_size("lb", 72.0)
 	_cycle_prev = _new_glyph("lb")
+	_cycle_prev.size = cap_size
+	_cycle_prev.anchor_left = 0.5
+	_cycle_prev.anchor_right = 0.5
+	_cycle_prev.anchor_top = 1.0
+	_cycle_prev.anchor_bottom = 1.0
+	_cycle_prev.offset_left = -cap_size.x - 6.0
+	_cycle_prev.offset_right = -6.0
+	_cycle_prev.offset_top = 6.0
+	_cycle_prev.offset_bottom = 6.0 + cap_size.y
+	marker_color.add_child(_cycle_prev)
+
 	_cycle_next = _new_glyph("rb")
-	add_child(_cycle_prev)
-	add_child(_cycle_next)
-	# The counters sit right of the pencil's button.
+	_cycle_next.size = cap_size
+	_cycle_next.anchor_left = 0.5
+	_cycle_next.anchor_right = 0.5
+	_cycle_next.anchor_top = 1.0
+	_cycle_next.anchor_bottom = 1.0
+	_cycle_next.offset_left = 6.0
+	_cycle_next.offset_right = 6.0 + cap_size.x
+	_cycle_next.offset_top = 6.0
+	_cycle_next.offset_bottom = 6.0 + cap_size.y
+	marker_color.add_child(_cycle_next)
+
 	GamepadGlyph.pin_below(%MarkerButton, "back", 70.0)
 	_update_brush_glyphs()
 
@@ -110,52 +134,70 @@ func _new_glyph(which: String) -> GamepadGlyph:
 	return glyph
 
 
-func _process(_dt: float) -> void:
-	_place_cycle_glyphs()
+func _selected_brush() -> E.BrushMode:
+	for brush in Buttons:
+		if Buttons[brush].button_pressed:
+			return brush
+	return E.BrushMode.Water
+
+
+func get_focus_target() -> Control:
+	if not visible:
+		return null
+	for brush in get_valid_buttons():
+		if Buttons[brush].button_pressed:
+			return Buttons[brush]
+	var valid := get_valid_buttons()
+	if not valid.is_empty():
+		return Buttons[valid[0]]
+	return null
 
 
 func _update_brush_glyphs() -> void:
+	if _brush_glyphs.is_empty():
+		return
+	var selected := _selected_brush()
+	if editor_mode:
+		var alt := E.BrushMode.Water if selected == E.BrushMode.Boat else E.BrushMode.Boat
+		for brush in _brush_glyphs:
+			var g: GamepadGlyph = _brush_glyphs[brush]
+			if brush == selected:
+				g.glyph = "a"
+				g.active = true
+			elif brush == alt:
+				g.glyph = "x"
+				g.active = true
+			else:
+				g.active = false
+		return
+	var slot_map := {
+		GamepadGridCursor.resolve_brush(selected, GamepadGridCursor.Slot.PRIMARY, false): "a",
+		GamepadGridCursor.resolve_brush(selected, GamepadGridCursor.Slot.SECONDARY, false): "b",
+		GamepadGridCursor.resolve_brush(selected, GamepadGridCursor.Slot.ALT_PRIMARY, false): "x",
+		GamepadGridCursor.resolve_brush(selected, GamepadGridCursor.Slot.ALT_SECONDARY, false): "y",
+	}
 	for brush in _brush_glyphs:
-		var button: TextureButton = Buttons[brush]
-		_brush_glyphs[brush].active = BRUSH_GLYPHS.has(brush) or button.button_pressed
-
-
-func _place_cycle_glyphs() -> void:
-	if _cycle_prev == null:
-		return
-	var target := _cycle_target()
-	var worth_showing := active and target.size.x > 0.0
-	_cycle_prev.active = worth_showing
-	_cycle_next.active = worth_showing
-	if not worth_showing:
-		return
-	if marker_mode_active:
-		# The eraser sits right beside the swatch, so they go underneath.
-		var below := target.end.y + GLYPH_MARGIN
-		var gap := _cycle_prev.size.x + GLYPH_MARGIN
-		_cycle_prev.global_position = Vector2(target.get_center().x - gap, below)
-		_cycle_next.global_position = Vector2(target.get_center().x + GLYPH_MARGIN, below)
-		return
-	var middle := target.get_center().y - GLYPH_SIZE / 2.0
-	_cycle_prev.global_position = Vector2(
-			target.position.x - _cycle_prev.size.x - GLYPH_MARGIN, middle)
-	_cycle_next.global_position = Vector2(target.end.x + GLYPH_MARGIN, middle)
-
-
-func _cycle_target() -> Rect2:
-	if marker_mode_active:
-		return (%MarkerColor as Control).get_global_rect()
-	var row := get_valid_buttons()
-	if row.size() < 2:
-		return Rect2()
-	var first: Control = Buttons[row[0]]
-	var last: Control = Buttons[row[row.size() - 1]]
-	return first.get_global_rect().merge(last.get_global_rect())
+		var g: GamepadGlyph = _brush_glyphs[brush]
+		if slot_map.has(brush):
+			g.glyph = slot_map[brush]
+			g.active = true
+		else:
+			g.active = false
 
 
 func _unhandled_input(event):
 	if not active:
 		return
+	if marker_mode_active and event is InputEventJoypadButton and event.pressed:
+		var btn := (event as InputEventJoypadButton).button_index
+		if btn == JOY_BUTTON_LEFT_SHOULDER:
+			pick_previous_marker_color()
+			accept_event()
+			return
+		elif btn == JOY_BUTTON_RIGHT_SHOULDER:
+			pick_next_marker_color()
+			accept_event()
+			return
 	if event.is_action_pressed("pick_prev_brush"):
 		if not marker_mode_active:
 			pick_previous_brush()

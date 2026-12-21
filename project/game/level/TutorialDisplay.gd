@@ -32,9 +32,19 @@ func _process(dt):
 
 
 func _input(event: InputEvent) -> void:
-	if active and event.is_action_pressed(&"return"):
-		disable()
-		accept_event()
+	if not active:
+		return
+	if event.is_action_pressed(&"return"):
+		_on_close_button_pressed()
+		get_viewport().set_input_as_handled()
+	elif tutorials.size() > 1 and event is InputEventJoypadButton and event.pressed:
+		var btn := (event as InputEventJoypadButton).button_index
+		if btn == JOY_BUTTON_LEFT_SHOULDER:
+			_on_back_pressed()
+			get_viewport().set_input_as_handled()
+		elif btn == JOY_BUTTON_RIGHT_SHOULDER:
+			_on_forward_pressed()
+			get_viewport().set_input_as_handled()
 
 
 func setup():

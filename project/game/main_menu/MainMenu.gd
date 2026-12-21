@@ -98,8 +98,31 @@ func _process(dt):
 		Global.alpha_fade_node(dt, %BackExtra, not %ExtraLevelHub.level_focused, 4.0, true)
 
 func _unhandled_input(event):
+	if event is InputEventJoypadButton and event.pressed:
+		if (event as InputEventJoypadButton).button_index == JOY_BUTTON_START and not ConfirmationScreen.active and not Settings.is_disabled:
+			Settings.toggle_pause()
+			accept_event()
+			return
 	if event.is_action_pressed(&"return"):
 		_back_logic()
+
+
+func gamepad_can_visit_child(child: Node) -> bool:
+	var n := child.name
+	if n == &"SettingsScreen" or n == &"Camera2D":
+		return true
+	match cur_state:
+		STATES.MAIN_MENU:
+			return n in [&"MainButtonsContainer", &"InfoVBox", &"ProfileButton", &"PlayerDisplayButton", &"RecurringEvents"]
+		STATES.LEVEL_HUB:
+			if LevelHub.level_focused:
+				return n == &"LevelHub"
+			return n in [&"LevelHub", &"BackButton"]
+		STATES.EXTRA_LEVEL_HUB:
+			if has_node("%ExtraLevelHub") and %ExtraLevelHub.level_focused:
+				return n == &"ExtraLevelHub"
+			return n in [&"ExtraLevelHub", &"BackExtra"]
+	return true
 
 
 func _enter_tree() -> void:
@@ -194,6 +217,7 @@ func _on_play_pressed():
 	AudioManager.play_sfx("button_pressed")
 	Camera.position = cam_pos.level_hub
 	cur_state = STATES.LEVEL_HUB
+	ControllerManager.call_deferred(&"reset_focus_memory")
 
 
 func _on_back_button_pressed():
@@ -202,6 +226,7 @@ func _on_back_button_pressed():
 	Camera.position = cam_pos.menu
 	cur_state = STATES.MAIN_MENU
 	check_for_new_dlc()
+	ControllerManager.call_deferred(&"reset_focus_memory")
 
 
 func _on_level_hub_enable_focus(pos, extra):
@@ -210,18 +235,21 @@ func _on_level_hub_enable_focus(pos, extra):
 		cam_target_zoom = LEVEL_ZOOM.mobile if Global.is_mobile else LEVEL_ZOOM.desktop
 	else:
 		cam_target_zoom = EXTRA_LEVEL_ZOOM.mobile if Global.is_mobile else EXTRA_LEVEL_ZOOM.desktop
+	ControllerManager.call_deferred(&"reset_focus_memory")
 
 
 func _on_level_hub_disable_focus():
 	var cam_pos = CAM_POS.mobile if Global.is_mobile else CAM_POS.desktop
 	Camera.position = cam_pos.level_hub
 	cam_target_zoom = NORMAL_ZOOM.mobile if Global.is_mobile else NORMAL_ZOOM.desktop
+	ControllerManager.call_deferred(&"reset_focus_memory")
 
 func _to_extra_levels() -> void:
 	var cam_pos = CAM_POS.mobile if Global.is_mobile else CAM_POS.desktop
 	Camera.position = cam_pos.extra_level_hub
 	cur_state = STATES.EXTRA_LEVEL_HUB
 	cam_target_zoom = NORMAL_ZOOM.mobile if Global.is_mobile else NORMAL_ZOOM.desktop
+	ControllerManager.call_deferred(&"reset_focus_memory")
 
 func _on_extra_levels_pressed() -> void:
 	AudioManager.play_sfx("button_pressed")

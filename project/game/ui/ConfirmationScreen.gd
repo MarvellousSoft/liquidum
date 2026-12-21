@@ -27,8 +27,10 @@ func _ready():
 func _input(event):
 	# With a gamepad the ring already says which answer the button means.
 	if event.is_action_pressed("ui_accept") and active and not ControllerManager.using_gamepad:
+		get_viewport().set_input_as_handled()
 		_on_yes_pressed()
 	elif event.is_action_pressed("ui_cancel") and active:
+		get_viewport().set_input_as_handled()
 		_on_no_pressed()
 
 

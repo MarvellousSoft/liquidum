@@ -136,6 +136,12 @@ func delete_dlc_button() -> void:
 	if has_node("%BuyDLCButton"):
 		%BuyDLCButton.queue_free()
 
+func gamepad_can_visit_child(child: Node) -> bool:
+	if focused:
+		return child != MainButton
+	return child == MainButton
+
+
 func setup(hub_ref, section: int, unlocked_levels: int, extra_: bool) -> void:
 	extra = extra_
 	level_lister = ExtraLevelLister as LevelLister if extra else CampaignLevelLister as LevelLister
@@ -165,6 +171,8 @@ func setup(hub_ref, section: int, unlocked_levels: int, extra_: bool) -> void:
 		button.setup(my_section, i, force_unlocked.has(i) or (i <= unlocked_levels and not has_unlock_anim), not force_unlocked.is_empty(), extra)
 		button.mouse_exited.connect(_on_level_button_mouse_exited)
 		button.mouse_entered.connect(_on_level_button_mouse_entered.bind(i))
+		button.MainButton.focus_entered.connect(_on_level_button_mouse_entered.bind(i))
+		button.MainButton.focus_exited.connect(_on_level_button_mouse_exited)
 		button.had_first_win.connect(_on_level_first_win)
 		any_hard = any_hard or (not button.disabled and button.HardIcon.visible)
 	
@@ -178,6 +186,8 @@ func setup(hub_ref, section: int, unlocked_levels: int, extra_: bool) -> void:
 		button.setup(my_section, -1, enabled, section_disabled, true)
 		button.mouse_exited.connect(_on_level_button_mouse_exited)
 		button.mouse_entered.connect(_on_level_button_mouse_entered.bind(-1))
+		button.MainButton.focus_entered.connect(_on_level_button_mouse_entered.bind(-1))
+		button.MainButton.focus_exited.connect(_on_level_button_mouse_exited)
 		button.loaded_endless.connect(_on_loaded_endless)
 		any_hard = any_hard or (not button.disabled and button.HardIcon.visible)
 	
