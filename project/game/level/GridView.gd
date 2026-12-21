@@ -76,10 +76,16 @@ func _ready():
 func _enter_tree() -> void:
 	Profile.line_info_changed.connect(_on_line_info_changed)
 	Profile.cell_hint_info_changed.connect(update)
+	Profile.show_grid_preview_changed.connect(_on_show_grid_preview_changed)
 
 func _exit_tree() -> void:
 	Profile.line_info_changed.disconnect(_on_line_info_changed)
 	Profile.cell_hint_info_changed.disconnect(update)
+	Profile.show_grid_preview_changed.disconnect(_on_show_grid_preview_changed)
+
+
+func _on_show_grid_preview_changed(_on: bool) -> void:
+	refresh_gamepad_preview()
 
 
 func _on_gamepad_focus_entered() -> void:
@@ -126,13 +132,16 @@ func clear_gamepad_selected() -> void:
 
 func toggle_gamepad_preview() -> void:
 	var next: bool = not Profile.get_option("show_grid_preview")
-	Profile.set_option("show_grid_preview", next)
+	Profile.set_option("show_grid_preview", next, true)
+	Profile.show_grid_preview_changed.emit(next)
 	AudioManager.play_sfx("checkbox_pressed" if next else "checkbox_unpressed")
 	refresh_gamepad_preview()
 
 
 func refresh_gamepad_preview() -> void:
-	if not gamepad_owns_input() or gamepad_cursor.on_corners():
+	if gamepad_cursor == null or not gamepad_cursor.placed or gamepad_cursor.on_corners():
+		return
+	if Columns.get_child_count() == 0:
 		return
 	if Profile.get_option("show_grid_preview"):
 		_show_preview(gamepad_cursor.pos.i, gamepad_cursor.pos.j, gamepad_cursor.pos.loc)
@@ -167,11 +176,11 @@ func gamepad_can_focus() -> bool:
 	return not disabled
 
 
-## A held direction stops at the edge; leaving the board stays a deliberate press.
-func gamepad_step(direction: Vector2i) -> bool:
+## A held direction stops at the edge; wrapping stays a fresh press from the edge.
+func gamepad_step(direction: Vector2i, is_repeat := false) -> bool:
 	if not gamepad_owns_input():
 		return false
-	gamepad_cursor.step(direction)
+	gamepad_cursor.step(direction, is_repeat)
 	return true
 
 

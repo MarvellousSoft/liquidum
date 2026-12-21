@@ -12,11 +12,17 @@ const HOVER_COLOR := {
 
 func _ready():
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)
+	focus_entered.connect(_on_focus_entered)
+	focus_exited.connect(_on_mouse_exited)
 	_on_dark_mode_changed(Profile.get_option("dark_mode"))
 
 
 func get_color(color):
 	return color.dark if Profile.get_option("dark_mode") else color.normal
+
+
+func _on_focus_entered() -> void:
+	modulate = get_color(HOVER_COLOR)
 
 
 func _on_mouse_entered() -> void:

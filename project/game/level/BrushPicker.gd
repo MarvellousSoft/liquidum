@@ -44,6 +44,8 @@ var marker_mode_active = false
 var _brush_glyphs := {}
 var _cycle_prev: GamepadGlyph
 var _cycle_next: GamepadGlyph
+var _dpad_left: GamepadGlyph
+var _dpad_right: GamepadGlyph
 
 @onready var Images = {
 	"self": $CenterContainer/HBoxContainer/PanelContainer/Images,
@@ -123,7 +125,20 @@ func _build_gamepad_glyphs() -> void:
 	_cycle_next.offset_bottom = 6.0 + cap_size.y
 	marker_color.add_child(_cycle_next)
 
-	GamepadGlyph.pin_below(%MarkerButton, "back", 70.0)
+	GamepadGlyph.pin_below(%MarkerButton, "back", 96.0)
+	var hbox := $CenterContainer/HBoxContainer as HBoxContainer
+	_dpad_left = GamepadGlyph.new()
+	_dpad_left.glyph = "dpad_left"
+	_dpad_left.custom_minimum_size = Vector2(96.0, 96.0)
+	_dpad_left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hbox.add_child(_dpad_left)
+	hbox.move_child(_dpad_left, 0)
+
+	_dpad_right = GamepadGlyph.new()
+	_dpad_right.glyph = "dpad_right"
+	_dpad_right.custom_minimum_size = Vector2(96.0, 96.0)
+	_dpad_right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hbox.add_child(_dpad_right)
 	_update_brush_glyphs()
 
 
@@ -141,9 +156,30 @@ func _selected_brush() -> E.BrushMode:
 	return E.BrushMode.Water
 
 
+func get_ordered_focusables() -> Array[Control]:
+	var out: Array[Control] = []
+	if not visible:
+		return out
+	var container_path := "%MarkerContainer/Buttons" if marker_mode_active else "%PanelContainer/Buttons"
+	var container := get_node_or_null(container_path)
+	if container != null:
+		for child in container.get_children():
+			if child is BaseButton and (child as BaseButton).visible and not (child as BaseButton).disabled:
+				out.append(child as Control)
+	if has_node("%MarkerButton") and %MarkerButton.visible and not %MarkerButton.disabled:
+		out.append(%MarkerButton)
+	return out
+
+
 func get_focus_target() -> Control:
 	if not visible:
 		return null
+	if marker_mode_active:
+		var mc := get_node_or_null("%MarkerColor") as Control
+		if mc != null and mc.visible:
+			return mc
+		var ordered := get_ordered_focusables()
+		return ordered[0] if not ordered.is_empty() else null
 	for brush in get_valid_buttons():
 		if Buttons[brush].button_pressed:
 			return Buttons[brush]
@@ -360,6 +396,7 @@ func _on_dark_mode_changed(is_dark):
 	for button in Buttons.values():
 		button.texture_pressed = images.picker_pressed
 		button.texture_hover = images.picker_hover
+		button.texture_focused = images.picker_hover
 
 
 func _on_button_mouse_entered():

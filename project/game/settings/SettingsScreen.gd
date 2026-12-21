@@ -22,7 +22,8 @@ signal quitting
 ## The gamepad half of the control list. In code, not in the scene, so the two
 ## columns cannot drift out of step.
 const GAMEPAD_CONTROLS := [
-	{"text": "PAD_DPAD", "what": "PAD_MOVE"},
+	{"glyphs": ["lstick"], "what": "PAD_GRID_MOVE"},
+	{"glyphs": ["dpad"], "what": "PAD_TOOLBAR_NAV"},
 	{"glyphs": ["a"], "what": "PLACE_BRUSH"},
 	{"glyphs": ["b"], "what": "PLACE_NOWATER"},
 	{"glyphs": ["x"], "what": "PLACE_BOAT"},
@@ -32,7 +33,7 @@ const GAMEPAD_CONTROLS := [
 	{"glyphs": ["l3"], "what": "PAD_TOOLBAR"},
 	{"glyphs": ["start"], "what": "SETTINGS_CONTROL"},
 	{"glyphs": ["back"], "what": "TOGGLE_MARKER_MODE"},
-	{"text": "PAD_LEFT_STICK", "what": "PAD_PENCIL_TIP"},
+	{"glyphs": ["lstick"], "what": "PAD_PENCIL_TIP"},
 	{"glyphs": ["a"], "what": "PAD_WALL"},
 ]
 
@@ -54,6 +55,7 @@ func _ready():
 	if not Global.is_mobile and has_node(CONTROLS_SCROLL_PATH):
 		get_node(CONTROLS_SCROLL_PATH).add_to_group(ControllerManager.FOCUSABLE_GROUP)
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)
+	Profile.show_grid_preview_changed.connect(_on_show_grid_preview_changed)
 	_on_dark_mode_changed(Profile.get_option("dark_mode"))
 	TitleContainer.hide()
 	BG.hide()
@@ -69,6 +71,11 @@ func _ready():
 			%BottomButtonGrid.columns = 2
 			%ProfileButton.show()
 			%CreditsButton.show()
+
+
+func _exit_tree() -> void:
+	if Profile.show_grid_preview_changed.is_connected(_on_show_grid_preview_changed):
+		Profile.show_grid_preview_changed.disconnect(_on_show_grid_preview_changed)
 
 
 ## Mobile lays the same list out as one grid, so it is left alone.
@@ -296,9 +303,14 @@ func _on_highlight_lines_toggled(on: bool) -> void:
 	Profile.set_option("highlight_grid", on)
 
 
+func _on_show_grid_preview_changed(on: bool) -> void:
+	%ShowPreviewContainer/CheckBox.set_pressed_no_signal(on)
+
+
 func _on_show_preview_toggled(on: bool) -> void:
 	checkbox_sound(on)
 	Profile.set_option("show_grid_preview", on)
+	Profile.show_grid_preview_changed.emit(on)
 
 
 func _on_drag_toggled(on: bool) -> void:

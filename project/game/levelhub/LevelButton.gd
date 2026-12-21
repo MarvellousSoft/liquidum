@@ -136,6 +136,7 @@ func change_style_boxes(completed : bool) -> void:
 	var styles = style_theme.completed if completed else style_theme.normal
 	MainButton.add_theme_stylebox_override("normal", styles.normal)
 	MainButton.add_theme_stylebox_override("hover", styles.hover)
+	MainButton.add_theme_stylebox_override("focus", styles.hover)
 	MainButton.add_theme_stylebox_override("pressed", styles.pressed)
 
 

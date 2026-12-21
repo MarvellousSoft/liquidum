@@ -1977,6 +1977,13 @@ func test_cell_selection_diagonals() -> void:
 	var dec_bl := GridModel.WaterPosition.new(0, 0, E.Waters.BottomLeft)
 	_check_pos(dec_bl.step(g_dec, Left, true), 0, 0, E.Waters.TopRight)
 	_check_pos(dec_bl.step(g_dec, Bottom, true), 0, 0, E.Waters.TopRight)
+	# wrap = false stops at outer borders even for diagonal cells
+	fail_later_if(tl.step(g, Left, false) != null)
+	fail_later_if(tl.step(g, Top, false) != null)
+	fail_later_if(inc_tl.step(g_inc, Left, false) != null)
+	fail_later_if(inc_tl.step(g_inc, Top, false) != null)
+	fail_later_if(dec_bl.step(g_dec, Left, false) != null)
+	fail_later_if(dec_bl.step(g_dec, Bottom, false) != null)
 
 func test_cell_selection_half_blocks() -> void:
 	# (0,0): / with TopLeft blocked (#.)

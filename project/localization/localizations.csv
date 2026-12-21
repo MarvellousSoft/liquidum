@@ -529,3 +529,13 @@ PAD_LEFT_STICK,Left stick,Analógico esquerdo,Analógico esquerdo
 PAD_PENCIL_TIP,Move the pencil tip in paint mode,Move a ponta do lápis no modo de pintura,Move a ponta do lápis no modo de pintura
 PAD_WALL,Hold and move to draw a wall (editor),Segure e mova para desenhar uma parede (editor),Segure e mova para desenhar uma parede (editor)
 PAD_TOOLBAR,Switch between board and toolbar,Alternar entre tabuleiro e barra,Alternar entre tabuleiro e barra
+CONTROLLER_DETECTED,Controller detected,Controle detectado,Controle detectado
+KEYBOARD_DETECTED,Keyboard detected,Teclado detectado,Teclado detectado
+PAD_UNDO,Undo,Desfazer,Desfazer
+PAD_REDO,Redo,Refazer,Refazer
+PAD_PREVIEW,Preview,Prévia,Prévia
+PAD_PAINT,Paint,Pintar,Pintar
+PAD_ERASER,Eraser,Borracha,Borracha
+PAD_COLOR,Color,Cor,Cor
+PAD_GRID_MOVE,Move cursor in the grid,Move o cursor no tabuleiro,Move o cursor no tabuleiro
+PAD_TOOLBAR_NAV,Navigate brushes and buttons,Navega entre pincéis e botões,Navega entre pincéis e botões

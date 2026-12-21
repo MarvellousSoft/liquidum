@@ -43,6 +43,7 @@ func _ready() -> void:
 	else:
 		input_enabled = steam.inputInit(false)
 		if input_enabled:
+			steam.enableDeviceCallbacks()
 			steam.input_device_connected.connect(_on_input_device_event)
 			steam.input_device_disconnected.connect(_on_input_device_event)
 			steam.input_configuration_loaded.connect(_on_input_config_loaded)

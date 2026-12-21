@@ -112,20 +112,11 @@ func unplace() -> void:
 		_view.clear_gamepad_selected()
 
 
-## Returns true when the event was ours. In editor mode a deliberate tap at the
-## board edge returns false so focus can leave the board onto surrounding hints/UI.
+## Returns true when the event was ours. Stick movement is routed via
+## ControllerManager -> step() so D-Pad stays free for toolbar/HUD buttons.
 func handle_input(event: InputEvent) -> bool:
 	if not placed or not is_valid() or _view.disabled:
 		return false
-
-	if event.is_action_pressed(&"ui_left", true):
-		return _step(E.Side.Left, true)
-	if event.is_action_pressed(&"ui_right", true):
-		return _step(E.Side.Right, true)
-	if event.is_action_pressed(&"ui_up", true):
-		return _step(E.Side.Top, true)
-	if event.is_action_pressed(&"ui_down", true):
-		return _step(E.Side.Bottom, true)
 
 	if event is InputEventJoypadButton:
 		return _handle_button(event as InputEventJoypadButton)
@@ -136,10 +127,6 @@ func handle_input(event: InputEvent) -> bool:
 
 func _handle_button(event: InputEventJoypadButton) -> bool:
 	var button: int = event.button_index
-	if button == PREVIEW_TOGGLE_BUTTON:
-		if event.pressed:
-			_view.toggle_gamepad_preview()
-		return true
 	var slot := -1
 	match button:
 		PRIMARY_BUTTON:
@@ -204,28 +191,29 @@ func _handle_slot_press(slot: Slot) -> void:
 	_view.refresh_gamepad_preview()
 
 
-func step(direction: Vector2i) -> void:
+func step(direction: Vector2i, is_repeat := false) -> void:
 	if not placed or not is_valid() or _view.disabled:
 		return
+	var allow_wrap := not is_repeat
 	if direction.x < 0:
-		_step(E.Side.Left, false)
+		_step(E.Side.Left, allow_wrap)
 	elif direction.x > 0:
-		_step(E.Side.Right, false)
+		_step(E.Side.Right, allow_wrap)
 	elif direction.y < 0:
-		_step(E.Side.Top, false)
+		_step(E.Side.Top, allow_wrap)
 	elif direction.y > 0:
-		_step(E.Side.Bottom, false)
+		_step(E.Side.Bottom, allow_wrap)
 
 
-func _step(side: E.Side, allow_leave: bool) -> bool:
+func _step(side: E.Side, allow_wrap: bool) -> bool:
 	var d := E.side_to_vec(side)
 	if on_corners():
-		return _step_corner(d.x, d.y, allow_leave)
-	var wraps: bool = not _view.editor_mode
+		return _step_corner(d.x, d.y)
+	var wraps: bool = allow_wrap and not _view.editor_mode
 	var skip_half_blocks: bool = not _view.editor_mode
 	var next := pos.step(_view.grid_logic, side, wraps, skip_half_blocks)
 	if next == null:
-		return not allow_leave
+		return false
 	# Stop active drag-painting when wrapping across a grid seam.
 	var crossed_seam: bool = wraps and (pos.i + d.x < 0 or pos.i + d.x >= _view.rows or pos.j + d.y < 0 or pos.j + d.y >= _view.columns)
 	if crossed_seam and (next.i != pos.i or next.j != pos.j or next.loc != pos.loc):
@@ -235,11 +223,11 @@ func _step(side: E.Side, allow_leave: bool) -> bool:
 	return true
 
 
-func _step_corner(d_row: int, d_col: int, allow_leave: bool) -> bool:
+func _step_corner(d_row: int, d_col: int) -> bool:
 	var new_row := clampi(corner_row + d_row, 0, _view.rows)
 	var new_col := clampi(corner_col + d_col, 0, _view.columns)
 	if new_row == corner_row and new_col == corner_col:
-		return not allow_leave
+		return false
 	corner_row = new_row
 	corner_col = new_col
 	_enter_corner()
