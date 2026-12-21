@@ -504,14 +504,6 @@ func _update_gamepad_hints_bar() -> void:
 	_gamepad_hints_bar.visible = show_bar
 	if not show_bar:
 		return
-	var seed_label := get_node_or_null("%Seed") as Control
-	var seed_visible := seed_label != null and seed_label.visible and not seed_str.is_empty()
-	if editor_mode():
-		_gamepad_hints_bar.offset_bottom = -200.0
-	elif seed_visible:
-		_gamepad_hints_bar.offset_bottom = -124.0
-	else:
-		_gamepad_hints_bar.offset_bottom = -36.0
 	for child in _gamepad_hints_hbox.get_children():
 		_gamepad_hints_hbox.remove_child(child)
 		child.queue_free()
@@ -533,6 +525,32 @@ func _update_gamepad_hints_bar() -> void:
 		_add_hint_entry(["rb"], _tr_pad("PAD_REDO", "Redo"))
 		if not editor_mode():
 			_add_hint_entry(["r3"], _tr_pad("PAD_PREVIEW", "Preview"))
+	_place_gamepad_hints_bar()
+
+
+const GAMEPAD_HINTS_GAP := 16.0
+
+## The bar shares the bottom-left corner with the seed, the level description
+## and the tutorial panel. It rises above the description when there is one, but
+## a tutorial owns that corner outright, so there the bar stays underneath it.
+func _place_gamepad_hints_bar() -> void:
+	var floor_y := global_position.y + size.y
+	var bottom := floor_y - 36.0
+	if editor_mode():
+		bottom = floor_y - 200.0
+	else:
+		var seed_label := get_node_or_null("%Seed") as Control
+		if seed_label != null and seed_label.visible and not seed_str.is_empty():
+			bottom = floor_y - 124.0
+	var description_band := get_node_or_null("Description") as Control
+	if description_band != null and description_band.visible and not description.is_empty():
+		bottom = minf(bottom, description_band.global_position.y - GAMEPAD_HINTS_GAP)
+	var tutorial := get_node_or_null("%TutorialContainer") as Control
+	var tutorial_panel := get_node_or_null("%TutorialPanelContainer") as Control
+	if tutorial != null and tutorial.visible and tutorial_panel != null:
+		var bar_height := _gamepad_hints_bar.get_combined_minimum_size().y
+		bottom = maxf(bottom, tutorial_panel.get_global_rect().end.y + GAMEPAD_HINTS_GAP + bar_height)
+	_gamepad_hints_bar.offset_bottom = minf(bottom, floor_y - 36.0) - floor_y
 
 
 func _on_gamepad_device_changed(_using_gamepad: bool) -> void:
