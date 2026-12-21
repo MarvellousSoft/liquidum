@@ -388,7 +388,7 @@ func generate_snake(grid: GridModel) -> void:
 		_tries += 1
 		# When we assign rows and cols, the waters are fully determined
 		var head := Vector2i(rng.randi_range(0, grid.rows() - 1), rng.randi_range(0, grid.cols() - 1))
-		var cols := _random_perm()
+		var _cols := _random_perm()
 		# 0 = nothing, 1 = water, 2 = X
 		g.clear()
 		for i in grid.rows():

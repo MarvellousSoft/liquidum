@@ -277,7 +277,6 @@ class RowStrategy extends Strategy:
 			return false
 		var dfs := RowDfs.new(i, grid)
 		dfs.collect_all_cells = collect_all_cells
-		var last_seen := grid.last_seen
 		var comps: Array[RowComponent] = []
 		for j in grid.cols():
 			# Deliberately going from left to right
@@ -354,7 +353,6 @@ class ColumnStrategy extends Strategy:
 		if hint.water_count < 0 and hint.water_alt_text == "":
 			return false
 		var dfs := ColDfs.new(j, grid)
-		var last_seen := grid.last_seen
 		var comps: Array[ColComponent] = []
 		# Down to up because of our DFS
 		for i in range(grid.rows() - 1, -1, -1):

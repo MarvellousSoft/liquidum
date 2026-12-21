@@ -141,7 +141,7 @@ func _invalidate_glyphs() -> void:
 
 func _bind_gamepad_buttons() -> void:
 	for action in GAMEPAD_BUTTON_BINDINGS:
-		var button: int = GAMEPAD_BUTTON_BINDINGS[action]
+		var button: JoyButton = GAMEPAD_BUTTON_BINDINGS[action]
 		var has_button := func(e): return e is InputEventJoypadButton and e.button_index == button
 		if not _needs_binding(action, has_button):
 			continue
@@ -169,7 +169,7 @@ func _needs_binding(action: StringName, matches: Callable) -> bool:
 	return true
 
 
-static func read_stick() -> Vector2:
+func read_stick() -> Vector2:
 	return Input.get_vector(
 		&"pad_stick_left", &"pad_stick_right", &"pad_stick_up", &"pad_stick_down")
 
@@ -728,8 +728,8 @@ func _focus_point(c: Control) -> Vector2:
 	if c is TabBar:
 		var bar := c as TabBar
 		if bar.tab_count > 0:
-			var tr := bar.get_tab_rect(clampi(bar.current_tab, 0, bar.tab_count - 1))
-			return (bar.get_global_transform_with_canvas() * tr).get_center()
+			var tab_rect := bar.get_tab_rect(clampi(bar.current_tab, 0, bar.tab_count - 1))
+			return (bar.get_global_transform_with_canvas() * tab_rect).get_center()
 	return (c.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, c.size)).get_center()
 
 
@@ -849,9 +849,9 @@ func _sync_backdrop() -> void:
 		var bar := focused as TabBar
 		bd.show_behind_parent = false
 		if bar.tab_count > 0:
-			var tr := bar.get_tab_rect(clampi(bar.current_tab, 0, bar.tab_count - 1))
-			bd.position = tr.position
-			bd.size = tr.size
+			var tab_rect := bar.get_tab_rect(clampi(bar.current_tab, 0, bar.tab_count - 1))
+			bd.position = tab_rect.position
+			bd.size = tab_rect.size
 		else:
 			bd.hide()
 	elif focused.clip_contents or focused is LineEdit or focused is TextEdit:
@@ -868,7 +868,7 @@ func _sync_backdrop() -> void:
 		bd.size = focused.size + pad * 2.0
 
 
-func _set_focus_mode(c: Control, mode: int) -> void:
+func _set_focus_mode(c: Control, mode: Control.FocusMode) -> void:
 	if c.focus_mode == mode:
 		return
 	if not _borrowed_focus.has(c):

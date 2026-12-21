@@ -218,17 +218,16 @@ func step(direction: Vector2i) -> void:
 
 
 func _step(side: E.Side, allow_leave: bool) -> bool:
+	var d := E.side_to_vec(side)
 	if on_corners():
-		var d := E.side_to_vec(side)
 		return _step_corner(d.x, d.y, allow_leave)
-	var wrap: bool = not _view.editor_mode
+	var wraps: bool = not _view.editor_mode
 	var skip_half_blocks: bool = not _view.editor_mode
-	var next := pos.step(_view.grid_logic, side, wrap, skip_half_blocks)
+	var next := pos.step(_view.grid_logic, side, wraps, skip_half_blocks)
 	if next == null:
 		return not allow_leave
 	# Stop active drag-painting when wrapping across a grid seam.
-	var d := E.side_to_vec(side)
-	var crossed_seam: bool = wrap and (pos.i + d.x < 0 or pos.i + d.x >= _view.rows or pos.j + d.y < 0 or pos.j + d.y >= _view.columns)
+	var crossed_seam: bool = wraps and (pos.i + d.x < 0 or pos.i + d.x >= _view.rows or pos.j + d.y < 0 or pos.j + d.y >= _view.columns)
 	if crossed_seam and (next.i != pos.i or next.j != pos.j or next.loc != pos.loc):
 		_release_drag()
 	pos = next

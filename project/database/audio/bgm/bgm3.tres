@@ -1,4 +1,4 @@
-[gd_resource type="Resource" format=3 uid="uid://bucqkxlqs0hd1"]
+[gd_resource type="Resource" format=3 uid="uid://plukq8eg3588"]
 
 [ext_resource type="AudioStream" uid="uid://oje0bgwnup3y" path="res://assets/audio/bgm/HoliznaCC0-First-Snow.mp3.ogg" id="1_35vot"]
 [ext_resource type="Script" uid="uid://bih7hppbcs6fs" path="res://database/audio/BGM.gd" id="2_f6icl"]

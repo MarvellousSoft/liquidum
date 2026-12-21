@@ -83,7 +83,7 @@ class WaterPosition:
 			if not cell.block_at(alt):
 				corner = alt
 		return WaterPosition.new(ci, cj, corner as E.Waters)
-	func step(grid: GridModel, dir: E.Side, wrap := true, skip_half_blocks := true) -> WaterPosition:
+	func step(grid: GridModel, dir: E.Side, wrap_around := true, skip_half_blocks := true) -> WaterPosition:
 		var cell := grid.get_cell(i, j)
 		var ctype := cell.cell_type()
 		if ctype != E.CellType.Single and loc != E.Waters.Single:
@@ -96,7 +96,7 @@ class WaterPosition:
 		var ni := i + d.x
 		var nj := j + d.y
 		if ni < 0 or ni >= grid.rows() or nj < 0 or nj >= grid.cols():
-			if not wrap:
+			if not wrap_around:
 				return null
 			ni = posmod(ni, grid.rows())
 			nj = posmod(nj, grid.cols())

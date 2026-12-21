@@ -145,15 +145,14 @@ func version_less(v1: String, v2: String) -> bool:
 	return version_to_array(v1) < version_to_array(v2)
 
 func set_save_data(data):
-	if data.version != VERSION:
+	var migrated: bool = data.version != VERSION
+	if migrated:
 		#Handle version diff here.
-		push_warning("Different save version for profile. Its version: " + str(data.version) + " Current version: " + str(Profile.VERSION)) 
-		push_warning("Properly updating to new save version")
+		push_warning("Updating profile save from version %s to %s" % [data.version, VERSION])
 		if version_less(data.version, "1.0.9"):
 			if Global.is_mobile:
 				data.options.vsync = int(DisplayServer.VSYNC_DISABLED)
 		#(●◡●)
-		push_warning("Profile updated!")
 	
 	set_data(data, "options", options)
 	_load_dlc_info(data)
@@ -196,6 +195,11 @@ func set_save_data(data):
 	show_bubbles_changed.emit(options.show_bubbles)
 	palette_changed.emit()
 	BlueFilter.set_value(float(options.blue_filter)/100.0)
+
+	# Only get_save_data writes the version, so without this the migration above
+	# runs again, and warns again, on every launch.
+	if migrated:
+		FileManager.save_profile()
 
 func set_data(data, idx, default_values, ignore_deprecated := false):
 	if not data.has(idx):
