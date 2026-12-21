@@ -49,6 +49,10 @@ func gamepad_can_focus() -> bool:
 	return enabled
 
 
+func gamepad_owns_stick() -> bool:
+	return enabled and has_focus()
+
+
 ## In the coordinates of the node the lines are drawn in.
 func tip() -> Vector2:
 	return _tip

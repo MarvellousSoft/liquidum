@@ -40,6 +40,25 @@ const GAMEPAD_AXIS_BINDINGS := {
 	"redo": JOY_AXIS_TRIGGER_RIGHT,
 }
 
+## The hardware sends one event when a stick or d-pad crosses its deadzone, so
+## only the repeats after that first step are made here.
+const NAV_FIRST_DELAY := 0.4
+const NAV_REPEAT_INTERVAL := 0.11
+
+const DPAD_DIRECTIONS := {
+	JOY_BUTTON_DPAD_LEFT: Vector2i(-1, 0),
+	JOY_BUTTON_DPAD_RIGHT: Vector2i(1, 0),
+	JOY_BUTTON_DPAD_UP: Vector2i(0, -1),
+	JOY_BUTTON_DPAD_DOWN: Vector2i(0, 1),
+}
+
+const NAV_ACTIONS := {
+	Vector2i(-1, 0): &"ui_left",
+	Vector2i(1, 0): &"ui_right",
+	Vector2i(0, -1): &"ui_up",
+	Vector2i(0, 1): &"ui_down",
+}
+
 ## Actions of our own, so the pencil can have the stick while the d-pad stays
 ## free to move the focus ring.
 const STICK_ACTIONS := {
@@ -94,6 +113,8 @@ var _borrowed_focus: Dictionary = {}
 # Control -> its four focus_neighbor_* paths before they were wired.
 var _wired: Dictionary = {}
 var _wiring_signature := 0
+var _nav_direction := Vector2i.ZERO
+var _nav_countdown := 0.0
 var _last_focused: Control = null
 var _reachable: Array[Control] = []
 var _scan_cooldown := 0.0
@@ -206,9 +227,66 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 
+## Only the stick: the d-pad still has to walk the ring off the pencil.
+func _pencil_owns_stick() -> bool:
+	var focused := _focused_control()
+	if focused == null or not focused.has_method(&"gamepad_owns_stick"):
+		return false
+	return focused.gamepad_owns_stick()
+
+
+func _held_nav_direction() -> Vector2i:
+	var held := Vector2.ZERO
+	if not _pencil_owns_stick():
+		held = read_stick()
+	for device in Input.get_connected_joypads():
+		for button in DPAD_DIRECTIONS:
+			if Input.is_joy_button_pressed(device, button):
+				held += Vector2(DPAD_DIRECTIONS[button])
+	if absf(held.x) < STICK_DEADZONE and absf(held.y) < STICK_DEADZONE:
+		return Vector2i.ZERO
+	if absf(held.x) >= absf(held.y):
+		return Vector2i(int(signf(held.x)), 0)
+	return Vector2i(0, int(signf(held.y)))
+
+
+func _repeat_navigation(dt: float) -> void:
+	var direction := _held_nav_direction()
+	if direction != _nav_direction:
+		_nav_direction = direction
+		_nav_countdown = NAV_FIRST_DELAY
+		return
+	if direction == Vector2i.ZERO:
+		return
+	_nav_countdown -= dt
+	if _nav_countdown > 0.0:
+		return
+	_nav_countdown = NAV_REPEAT_INTERVAL
+	# Godot's own navigation takes ui_* while the GUI has it, well before
+	# _unhandled_input, so a control that moves within itself is told directly.
+	var focused := _focused_control()
+	if focused != null and focused.has_method(&"gamepad_step"):
+		if focused.gamepad_step(direction):
+			return
+	_send_action(NAV_ACTIONS[direction])
+
+
+## Released at once, so nothing stays latched for whoever polls the action.
+func _send_action(action: StringName) -> void:
+	var press := InputEventAction.new()
+	press.action = action
+	press.pressed = true
+	Input.parse_input_event(press)
+	var release := InputEventAction.new()
+	release.action = action
+	release.pressed = false
+	Input.parse_input_event(release)
+
+
 func _process(dt: float) -> void:
 	if not using_gamepad:
 		return
+	_repeat_navigation(dt)
 	_scan_cooldown -= dt
 	if _scan_cooldown > 0.0:
 		return

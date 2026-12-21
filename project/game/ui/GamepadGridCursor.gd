@@ -104,6 +104,12 @@ func _handle_button(event: InputEventJoypadButton) -> bool:
 	return true
 
 
+func step(direction: Vector2i) -> void:
+	if not placed or not is_valid() or _view.disabled:
+		return
+	_step(direction.y, direction.x)
+
+
 ## False when there was nowhere to go, so the board is done with that direction.
 func _step(d_row: int, d_col: int) -> bool:
 	if on_corners():

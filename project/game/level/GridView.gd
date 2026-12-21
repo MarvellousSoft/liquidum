@@ -115,6 +115,14 @@ func gamepad_can_focus() -> bool:
 	return not disabled
 
 
+## A held direction stops at the edge; leaving the board stays a deliberate press.
+func gamepad_step(direction: Vector2i) -> bool:
+	if not gamepad_owns_input():
+		return false
+	gamepad_cursor.step(direction)
+	return true
+
+
 func gamepad_owns_input() -> bool:
 	if not ControllerManager.using_gamepad or disabled or not has_focus():
 		return false
