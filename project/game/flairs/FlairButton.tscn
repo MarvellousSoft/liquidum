@@ -17,11 +17,11 @@ expand_margin_bottom = 10.0
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_iw5xt"]
 
 [node name="FlairButton" type="Control" unique_id=1016627670]
-custom_minimum_size = Vector2(600, 80)
+custom_minimum_size = Vector2(1700, 130)
 layout_mode = 3
 anchors_preset = 0
-offset_right = 500.0
-offset_bottom = 80.0
+offset_right = 1700.0
+offset_bottom = 130.0
 script = ExtResource("1_0ug31")
 
 [node name="FlairContainer" type="HBoxContainer" parent="." unique_id=1421214522]
@@ -29,17 +29,17 @@ layout_mode = 1
 anchors_preset = 4
 anchor_top = 0.5
 anchor_bottom = 0.5
-offset_top = -40.0
-offset_right = 600.0
-offset_bottom = 40.0
+offset_top = -65.0
+offset_right = 1700.0
+offset_bottom = 65.0
 grow_vertical = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 30
 
 [node name="Flair" type="Label" parent="FlairContainer" unique_id=1324535129]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(80, 0)
+custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 50
 text = "  dev  "
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -60,8 +60,8 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_outline_color = Color(0, 0.0352941, 0.141176, 1)
-theme_override_constants/outline_size = 15
-theme_override_font_sizes/font_size = 30
+theme_override_constants/outline_size = 20
+theme_override_font_sizes/font_size = 50
 text = "  This is a big reason why you have this flair"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -70,8 +70,8 @@ autowrap_mode = 2
 [node name="Button" type="Button" parent="." unique_id=226376598]
 show_behind_parent = true
 layout_mode = 1
-offset_right = 600.0
-offset_bottom = 80.0
+offset_right = 1700.0
+offset_bottom = 130.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("StyleBoxEmpty_iw5xt")
 theme_override_styles/pressed = ExtResource("3_0ecfn")

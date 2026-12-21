@@ -157,7 +157,7 @@ text = "BACK"
 [node name="BottomContainer" type="CenterContainer" parent="." unique_id=760965567]
 layout_mode = 1
 anchors_preset = -1
-anchor_top = 0.4
+anchor_top = 0.29
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
@@ -165,7 +165,7 @@ grow_vertical = 0
 
 [node name="HBoxContainer" type="HBoxContainer" parent="BottomContainer" unique_id=1664049079]
 layout_mode = 2
-theme_override_constants/separation = 200
+theme_override_constants/separation = 220
 
 [node name="Flairs" type="VBoxContainer" parent="BottomContainer/HBoxContainer" unique_id=1722809153]
 layout_mode = 2
@@ -182,13 +182,13 @@ horizontal_alignment = 1
 [node name="Explanation" type="Label" parent="BottomContainer/HBoxContainer/Flairs" unique_id=240966739]
 layout_mode = 2
 theme_override_colors/font_outline_color = Color(0, 0.0352941, 0.141176, 1)
-theme_override_constants/outline_size = 13
-theme_override_font_sizes/font_size = 30
+theme_override_constants/outline_size = 18
+theme_override_font_sizes/font_size = 46
 text = "FLAIR_EXPLANATION"
 horizontal_alignment = 1
 
 [node name="Scroll" type="ScrollContainer" parent="BottomContainer/HBoxContainer/Flairs" unique_id=342627212]
-custom_minimum_size = Vector2(0, 900)
+custom_minimum_size = Vector2(0, 1200)
 layout_mode = 2
 horizontal_scroll_mode = 0
 
@@ -202,7 +202,7 @@ theme_override_constants/margin_right = 50
 [node name="FlairList" type="VBoxContainer" parent="BottomContainer/HBoxContainer/Flairs/Scroll/MarginContainer" unique_id=1140263046]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 25
+theme_override_constants/separation = 30
 
 [node name="FlairButton" parent="BottomContainer/HBoxContainer/Flairs/Scroll/MarginContainer/FlairList" unique_id=822341407 instance=ExtResource("3_jn8da")]
 layout_mode = 2
@@ -220,7 +220,7 @@ layout_mode = 2
 layout_mode = 2
 
 [node name="RecoveryKey" type="VBoxContainer" parent="BottomContainer/HBoxContainer" unique_id=1090184439]
-custom_minimum_size = Vector2(900, 0)
+custom_minimum_size = Vector2(1200, 0)
 layout_mode = 2
 theme_override_constants/separation = 40
 
@@ -236,8 +236,8 @@ autowrap_mode = 2
 [node name="Explanation" type="Label" parent="BottomContainer/HBoxContainer/RecoveryKey" unique_id=1440778667]
 layout_mode = 2
 theme_override_colors/font_outline_color = Color(0, 0.0352941, 0.141176, 1)
-theme_override_constants/outline_size = 13
-theme_override_font_sizes/font_size = 30
+theme_override_constants/outline_size = 18
+theme_override_font_sizes/font_size = 46
 text = "RECOVERY_EXPLANATION"
 horizontal_alignment = 1
 autowrap_mode = 2
@@ -247,7 +247,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
-theme_override_font_sizes/font_size = 35
+theme_override_font_sizes/font_size = 52
 text = "SYNC_TO_WEB"
 
 [node name="HSeparator" type="HSeparator" parent="BottomContainer/HBoxContainer/RecoveryKey" unique_id=1492446911]
@@ -259,30 +259,30 @@ theme_override_constants/separation = 30
 layout_mode = 2
 theme_override_colors/font_outline_color = Color(0, 0.0352941, 0.141176, 1)
 theme_override_constants/outline_size = 20
-theme_override_font_sizes/font_size = 70
+theme_override_font_sizes/font_size = 80
 text = "ADVANCED"
 horizontal_alignment = 1
 
 [node name="VBoxContainer" type="VBoxContainer" parent="BottomContainer/HBoxContainer/RecoveryKey" unique_id=100065697]
 layout_mode = 2
-theme_override_constants/separation = 25
+theme_override_constants/separation = 35
 
 [node name="CurrentKey" type="Label" parent="BottomContainer/HBoxContainer/RecoveryKey/VBoxContainer" unique_id=1960779773]
 layout_mode = 2
 theme_override_colors/font_outline_color = Color(0, 0.0352941, 0.141176, 1)
-theme_override_constants/outline_size = 13
-theme_override_font_sizes/font_size = 35
+theme_override_constants/outline_size = 18
+theme_override_font_sizes/font_size = 50
 text = "CURRENT_KEY"
 
 [node name="CopyKey" type="HBoxContainer" parent="BottomContainer/HBoxContainer/RecoveryKey/VBoxContainer" unique_id=1215833862]
 layout_mode = 2
-theme_override_constants/separation = 60
+theme_override_constants/separation = 70
 
 [node name="CopyKeyEdit" type="LineEdit" parent="BottomContainer/HBoxContainer/RecoveryKey/VBoxContainer/CopyKey" unique_id=2141418868]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(400, 0)
+custom_minimum_size = Vector2(700, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 46
 placeholder_text = "********************************"
 editable = false
 select_all_on_focus = true
@@ -292,25 +292,25 @@ layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
 focus_mode = 0
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 46
 text = "COPY_KEY_BUTTON"
 
 [node name="RestoreKey" type="Label" parent="BottomContainer/HBoxContainer/RecoveryKey/VBoxContainer" unique_id=1120429725]
 layout_mode = 2
 theme_override_colors/font_outline_color = Color(0, 0.0352941, 0.141176, 1)
-theme_override_constants/outline_size = 13
-theme_override_font_sizes/font_size = 35
+theme_override_constants/outline_size = 18
+theme_override_font_sizes/font_size = 50
 text = "RESTORE_KEY"
 
 [node name="RestoreKeyB" type="HBoxContainer" parent="BottomContainer/HBoxContainer/RecoveryKey/VBoxContainer" unique_id=118802017]
 layout_mode = 2
-theme_override_constants/separation = 60
+theme_override_constants/separation = 70
 
 [node name="RestoreKeyEdit" type="LineEdit" parent="BottomContainer/HBoxContainer/RecoveryKey/VBoxContainer/RestoreKeyB" unique_id=1427899358]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(400, 0)
+custom_minimum_size = Vector2(700, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 46
 max_length = 50
 clear_button_enabled = true
 select_all_on_focus = true
@@ -320,7 +320,7 @@ layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
 focus_mode = 0
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 46
 text = "RESTORE_KEY_BUTTON"
 
 [node name="KeyRestored" type="Label" parent="BottomContainer/HBoxContainer/RecoveryKey/VBoxContainer" unique_id=355817133]
@@ -328,8 +328,8 @@ unique_name_in_owner = true
 visible = false
 layout_mode = 2
 theme_override_colors/font_outline_color = Color(0, 0.0352941, 0.141176, 1)
-theme_override_constants/outline_size = 13
-theme_override_font_sizes/font_size = 35
+theme_override_constants/outline_size = 18
+theme_override_font_sizes/font_size = 50
 text = "KEY_RESTORED_SUCCESS"
 horizontal_alignment = 1
 
