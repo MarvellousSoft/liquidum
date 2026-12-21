@@ -23,8 +23,27 @@ var active := true:
 		active = value
 		_sync_visibility()
 
-static func natural_size(_which: String, height: float) -> Vector2:
-	return Vector2(height, height)
+enum PinMode { NONE, BELOW, TOP_RIGHT }
+
+var _pin_mode: PinMode = PinMode.NONE
+var _base_height: float = 0.0
+
+
+static func size_for_texture(tex: Texture2D, height: float) -> Vector2:
+	if tex == null:
+		return Vector2(height, height)
+	var ts := tex.get_size()
+	if ts.x <= 0.0 or ts.y <= 0.0:
+		return Vector2(height, height)
+	var raw_aspect := ts.x / ts.y
+	if raw_aspect <= 1.15:
+		return Vector2(height, height)
+	var width_mult := clampf(raw_aspect * 0.75, 1.0, 1.95)
+	return Vector2(height * width_mult, height)
+
+
+static func natural_size(which: String, height: float) -> Vector2:
+	return size_for_texture(ControllerManager.get_glyph_texture(which), height)
 
 
 ## Hangs a glyph off a button's top-right corner, outside it so that it never
@@ -32,13 +51,11 @@ static func natural_size(_which: String, height: float) -> Vector2:
 static func pin_to(button: Control, which: String, height := 90.0) -> GamepadGlyph:
 	var node := GamepadGlyph.new()
 	node.glyph = which
-	var wanted := natural_size(which, height)
+	node._base_height = height
+	node._pin_mode = PinMode.TOP_RIGHT
 	node.anchor_left = 1.0
 	node.anchor_right = 1.0
-	node.offset_left = -wanted.x * 0.15
-	node.offset_right = wanted.x * 0.85
-	node.offset_top = -wanted.y * 0.5
-	node.offset_bottom = wanted.y * 0.5
+	node._apply_layout_size(ControllerManager.get_glyph_texture(which))
 	button.add_child(node)
 	return node
 
@@ -47,15 +64,13 @@ static func pin_to(button: Control, which: String, height := 90.0) -> GamepadGly
 static func pin_below(button: Control, which: String, height := 90.0) -> GamepadGlyph:
 	var node := GamepadGlyph.new()
 	node.glyph = which
-	var wanted := natural_size(which, height)
+	node._base_height = height
+	node._pin_mode = PinMode.BELOW
 	node.anchor_left = 0.5
 	node.anchor_right = 0.5
 	node.anchor_top = 1.0
 	node.anchor_bottom = 1.0
-	node.offset_left = -wanted.x / 2.0
-	node.offset_right = wanted.x / 2.0
-	node.offset_top = 6.0
-	node.offset_bottom = 6.0 + wanted.y
+	node._apply_layout_size(ControllerManager.get_glyph_texture(which))
 	button.add_child(node)
 	return node
 
@@ -63,6 +78,8 @@ static func pin_below(button: Control, which: String, height := 90.0) -> Gamepad
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	focus_mode = Control.FOCUS_NONE
+	if _base_height <= 0.0:
+		_base_height = custom_minimum_size.y if custom_minimum_size.y > 0.0 else size.y
 	ControllerManager.device_changed.connect(_on_refresh)
 	ControllerManager.glyphs_changed.connect(_on_refresh)
 	_sync_visibility()
@@ -72,8 +89,32 @@ func _on_refresh(_unused: Variant = null) -> void:
 	_sync_visibility()
 
 
+func _apply_layout_size(tex: Texture2D) -> void:
+	if _base_height <= 0.0:
+		return
+	var wanted := size_for_texture(tex, _base_height)
+	match _pin_mode:
+		PinMode.BELOW:
+			offset_left = -wanted.x / 2.0
+			offset_right = wanted.x / 2.0
+			offset_top = 6.0
+			offset_bottom = 6.0 + wanted.y
+		PinMode.TOP_RIGHT:
+			offset_left = -wanted.x * 0.15
+			offset_right = wanted.x * 0.85
+			offset_top = -wanted.y * 0.5
+			offset_bottom = wanted.y * 0.5
+		_:
+			if custom_minimum_size.y > 0.0:
+				custom_minimum_size = wanted
+			else:
+				size = wanted
+
+
 func _sync_visibility() -> void:
 	var tex := ControllerManager.get_glyph_texture(glyph)
+	if tex != null and _base_height > 0.0:
+		_apply_layout_size(tex)
 	visible = active and tex != null and (always_shown or ControllerManager.using_gamepad)
 	queue_redraw()
 

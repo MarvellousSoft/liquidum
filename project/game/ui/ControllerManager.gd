@@ -63,6 +63,9 @@ const MODAL_GROUP := &"gamepad_modal"
 ## Names the control focus should start on where tree order picks badly.
 const FIRST_FOCUS_GROUP := &"gamepad_focus_first"
 
+## Nodes in this group (and their descendants) are skipped during focus scans.
+const SKIP_GROUP := &"gamepad_skip"
+
 const DIRECTIONS := {
 	&"ui_up": SIDE_TOP,
 	&"ui_down": SIDE_BOTTOM,
@@ -102,7 +105,8 @@ var using_gamepad := false:
 			_enter_gamepad_mode()
 		else:
 			_leave_gamepad_mode()
-		_show_mode_toast(using_gamepad)
+		if not _suppress_toast:
+			_show_mode_toast(using_gamepad)
 		device_changed.emit(using_gamepad)
 
 var active_device := -1
@@ -130,6 +134,8 @@ var _toast_layer: CanvasLayer = null
 var _toast_panel: PanelContainer = null
 var _toast_label: Label = null
 var _toast_tween: Tween = null
+var _suppress_toast := false
+var _user_input_seen := false
 
 
 func _ready() -> void:
@@ -141,15 +147,51 @@ func _ready() -> void:
 		return
 	_bind_gamepad_buttons()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
-	SteamManager.input_devices_changed.connect(_invalidate_glyphs)
+	SteamManager.input_devices_changed.connect(_on_steam_input_devices_changed)
 	Profile.dark_mode_toggled.connect(_on_dark_mode_toggled)
 	if SteamManager.enabled:
 		SteamManager.steam.floating_gamepad_text_input_dismissed.connect(_on_floating_kb_dismissed)
 		SteamManager.steam.gamepad_text_input_dismissed.connect(_on_gamepad_kb_dismissed)
+	if _should_start_in_gamepad_mode():
+		_enable_initial_gamepad_mode()
 
 
-func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
+func _should_start_in_gamepad_mode() -> bool:
+	if Global.is_mobile:
+		return false
+	if SteamManager.is_steam_deck():
+		return true
+	var pads := Input.get_connected_joypads()
+	if not pads.is_empty():
+		if active_device < 0:
+			active_device = pads[0]
+		return true
+	if SteamManager.enabled and SteamManager.input_enabled:
+		var steam_pads: Array = SteamManager.steam.getConnectedControllers()
+		if not steam_pads.is_empty():
+			return true
+	return false
+
+
+func _enable_initial_gamepad_mode() -> void:
+	if using_gamepad or Global.is_mobile:
+		return
+	_suppress_toast = true
+	using_gamepad = true
+	_suppress_toast = false
+
+
+func _on_joy_connection_changed(device: int, connected: bool) -> void:
 	_invalidate_glyphs()
+	if connected and not using_gamepad and not _user_input_seen:
+		active_device = device
+		_enable_initial_gamepad_mode()
+
+
+func _on_steam_input_devices_changed() -> void:
+	_invalidate_glyphs()
+	if not using_gamepad and not _user_input_seen and _should_start_in_gamepad_mode():
+		_enable_initial_gamepad_mode()
 
 
 func _invalidate_glyphs() -> void:
@@ -245,11 +287,17 @@ func _load_steam_origin_texture(origin: int) -> Texture2D:
 		if not svg_data.is_empty():
 			var img := Image.new()
 			if img.load_svg_from_string(svg_data, 4.0) == OK:
+				var used := img.get_used_rect()
+				if used.has_area():
+					img = img.get_region(used)
 				return ImageTexture.create_from_image(img)
 	var png_path: String = steam.getGlyphPNGForActionOrigin(origin, steam.INPUT_GLYPH_SIZE_LARGE, 0)
 	if not png_path.is_empty() and FileAccess.file_exists(png_path):
 		var img := Image.load_from_file(png_path)
 		if img != null and not img.is_empty():
+			var used := img.get_used_rect()
+			if used.has_area():
+				img = img.get_region(used)
 			return ImageTexture.create_from_image(img)
 	return null
 
@@ -345,6 +393,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton:
 		var jb := event as InputEventJoypadButton
 		if jb.pressed:
+			_user_input_seen = true
 			var was_gamepad := using_gamepad
 			var device_changed_id := active_device != jb.device
 			active_device = jb.device
@@ -385,17 +434,20 @@ func _input(event: InputEvent) -> void:
 		return
 	elif event is InputEventMouseButton:
 		if event.pressed:
+			_user_input_seen = true
 			using_gamepad = false
 			if event.button_index == MOUSE_BUTTON_LEFT and _should_auto_open_steam_kb():
 				call_deferred(&"_maybe_open_kb_for_focused")
 	elif event is InputEventScreenTouch:
 		if event.pressed:
+			_user_input_seen = true
 			using_gamepad = false
 			if _should_auto_open_steam_kb():
 				call_deferred(&"_maybe_open_kb_for_focused")
 	elif event is InputEventKey:
 		if event.pressed and not event.echo:
 			if not _steam_kb_open and _editing_text_field == null:
+				_user_input_seen = true
 				using_gamepad = false
 
 
@@ -423,6 +475,16 @@ func _is_editable_text_field(c: Control) -> bool:
 
 func _handle_text_field_button(event: InputEventJoypadButton) -> bool:
 	var focused := _focused_control()
+	if focused is SpinBox and event.button_index == JOY_BUTTON_A and _editing_text_field == null:
+		var sb := focused as SpinBox
+		var le := sb.get_line_edit()
+		if le != null and le.editable:
+			le.focus_mode = Control.FOCUS_ALL
+			le.grab_focus()
+			begin_text_edit(le)
+			get_viewport().set_input_as_handled()
+			return true
+		return false
 	if not _is_editable_text_field(focused):
 		return false
 	if _editing_text_field == focused:
@@ -485,40 +547,60 @@ func open_steam_keyboard(field: Control) -> void:
 			_steam_kb_target = field
 
 
+func _restore_spinbox_focus(field: Control) -> void:
+	if field == null or not is_instance_valid(field):
+		return
+	var parent := field.get_parent()
+	if parent is SpinBox and is_instance_valid(parent):
+		var sb := parent as SpinBox
+		sb.apply()
+		field.focus_mode = Control.FOCUS_NONE
+		if using_gamepad:
+			sb.grab_focus()
+
+
 func _end_text_edit() -> void:
-	if _editing_text_field != null and is_instance_valid(_editing_text_field):
-		if _editing_text_field is LineEdit:
-			(_editing_text_field as LineEdit).unedit()
+	var prev := _editing_text_field
+	if prev != null and is_instance_valid(prev):
+		if prev is LineEdit:
+			(prev as LineEdit).unedit()
 	_editing_text_field = null
+	_restore_spinbox_focus(prev)
 	if _steam_kb_open and SteamManager.enabled:
 		SteamManager.steam.dismissFloatingGamepadTextInput()
 		_steam_kb_open = false
 
 
 func _on_line_edit_submitted(_text: String) -> void:
+	var prev := _editing_text_field
 	_editing_text_field = null
+	_restore_spinbox_focus(prev)
 
 
 func _on_floating_kb_dismissed() -> void:
 	_steam_kb_open = false
-	if _editing_text_field != null and is_instance_valid(_editing_text_field) and _editing_text_field is LineEdit:
-		(_editing_text_field as LineEdit).unedit()
+	var prev := _editing_text_field
+	if prev != null and is_instance_valid(prev) and prev is LineEdit:
+		(prev as LineEdit).unedit()
 	_editing_text_field = null
+	_restore_spinbox_focus(prev)
 
 
 func _on_gamepad_kb_dismissed(submitted: bool, entered_text: String, _app_id: int) -> void:
 	_steam_kb_open = false
-	if submitted and _steam_kb_target != null and is_instance_valid(_steam_kb_target):
-		if _steam_kb_target is LineEdit:
-			var le := _steam_kb_target as LineEdit
+	var target := _steam_kb_target
+	if submitted and target != null and is_instance_valid(target):
+		if target is LineEdit:
+			var le := target as LineEdit
 			le.text = entered_text
 			le.text_changed.emit(entered_text)
-		elif _steam_kb_target is TextEdit:
-			var te := _steam_kb_target as TextEdit
+		elif target is TextEdit:
+			var te := target as TextEdit
 			te.text = entered_text
 			te.text_changed.emit()
 	_steam_kb_target = null
 	_editing_text_field = null
+	_restore_spinbox_focus(target)
 
 
 ## Directional gamepad navigation is handled in _input() and _process()
@@ -631,6 +713,14 @@ func _step_menu(dir: Vector2i, is_repeat: bool) -> void:
 	if focused is Slider and dir.x != 0:
 		var slider := focused as Slider
 		slider.value = clampf(slider.value + slider.step * dir.x, slider.min_value, slider.max_value)
+		return
+	if focused is SpinBox and dir.y != 0:
+		var sb := focused as SpinBox
+		var delta := -dir.y * sb.step
+		var next_val := clampf(sb.value + delta, sb.min_value, sb.max_value)
+		if next_val != sb.value:
+			sb.value = next_val
+			AudioManager.play_sfx("button_hover")
 		return
 	if focused is TabBar and dir.x != 0:
 		var bar := focused as TabBar
@@ -756,7 +846,7 @@ func _process(dt: float) -> void:
 
 
 func _should_be_focusable(c: Control) -> bool:
-	if c is BaseButton or c is TabBar or c is Slider or c is LineEdit or c is TextEdit:
+	if c is BaseButton or c is TabBar or c is Slider or c is SpinBox or c is LineEdit or c is TextEdit:
 		return true
 	return c.is_in_group(FOCUSABLE_GROUP)
 
@@ -814,6 +904,8 @@ func _collect_modals(node: Node, layer: int, alpha: float, modals: Array) -> voi
 
 
 func _collect(node: Node, layer: int, alpha: float, modal: Node, controls: Array, modals: Array) -> void:
+	if node.is_in_group(SKIP_GROUP):
+		return
 	if node is CanvasLayer:
 		var canvas := node as CanvasLayer
 		if not canvas.visible:
@@ -834,6 +926,8 @@ func _collect(node: Node, layer: int, alpha: float, modal: Node, controls: Array
 				controls.append([tab_bar, modal])
 		if _should_be_focusable(c):
 			controls.append([c, modal])
+		if c is SpinBox:
+			return
 		if c.is_in_group(OPAQUE_GROUP):
 			if c.has_method(&"gamepad_extra_focusables"):
 				for extra in c.gamepad_extra_focusables():
@@ -899,8 +993,11 @@ func move_focus_in_direction(from: Control, side: int, is_repeat := false) -> bo
 	refresh_focus_scope()
 	var target: Control = null
 	var scope: Node = _active_modal if _active_modal != null and is_instance_valid(_active_modal) else get_tree().current_scene
-	if scope != null and scope.has_method(&"gamepad_next_focus"):
-		var custom = scope.gamepad_next_focus(from, side, is_repeat)
+	var nav_owner: Node = scope
+	if nav_owner != null and not nav_owner.has_method(&"gamepad_next_focus") and nav_owner.get_parent() != null and nav_owner.get_parent().has_method(&"gamepad_next_focus"):
+		nav_owner = nav_owner.get_parent()
+	if nav_owner != null and nav_owner.has_method(&"gamepad_next_focus"):
+		var custom = nav_owner.gamepad_next_focus(from, side, is_repeat)
 		if custom == from:
 			return false
 		if custom is Control and is_instance_valid(custom) and _reachable.has(custom):
@@ -1037,10 +1134,8 @@ func _has_native_focus_style(c: Control) -> bool:
 		return not (c as Button).flat
 	if c is TabBar:
 		return true
-	if c is ModulateTextureButton:
-		return true
 	if c is TextureButton:
-		return (c as TextureButton).texture_focused != null
+		return not (c as TextureButton).toggle_mode and (c as TextureButton).texture_focused != null
 	return false
 
 
@@ -1048,9 +1143,14 @@ func _apply_hover_focus_style(c: Control) -> void:
 	if _borrowed_focus_styles.has(c):
 		return
 	var saved := {}
-	if c is TextureButton:
+	if c is SpinBox:
+		var le := (c as SpinBox).get_line_edit()
+		if le != null and le.focus_mode != Control.FOCUS_NONE:
+			saved["spinbox_le_focus"] = le.focus_mode
+			le.focus_mode = Control.FOCUS_NONE
+	elif c is TextureButton:
 		var tb := c as TextureButton
-		if tb.texture_hover != null and tb.texture_focused == null:
+		if not tb.toggle_mode and tb.texture_hover != null and tb.texture_focused == null:
 			saved["texture_focused"] = null
 			tb.texture_focused = tb.texture_hover
 	elif c is Button:
@@ -1073,6 +1173,10 @@ func _restore_hover_focus_style(c) -> void:
 		return
 	var saved: Dictionary = _borrowed_focus_styles[c]
 	if is_instance_valid(c):
+		if saved.has("spinbox_le_focus") and c is SpinBox:
+			var le := (c as SpinBox).get_line_edit()
+			if le != null:
+				le.focus_mode = saved["spinbox_le_focus"]
 		if saved.has("texture_focused") and c is TextureButton:
 			(c as TextureButton).texture_focused = saved["texture_focused"]
 		if saved.has("style_focus") and c is Button:

@@ -88,10 +88,12 @@ func _ready():
 	ShaderEffect.material = ShaderEffect.material.duplicate()
 	ShaderEffect.material.set_shader_parameter(&"rippleRate", randf_range(1.6, 3.5))
 	Levels.modulate.a = 0.0
+	BackButton.modulate.a = 0.0
 	LevelInfoContainer.modulate.a = 0.0
 	%IconCaptions.modulate.a = 0.0
 	SectionNumber.modulate.a = 1.0
 	Levels.hide()
+	BackButton.hide()
 	MouseBlocker.hide()
 	AnimPlayer.seek(randf_range(0.0, AnimPlayer.current_animation_length))
 	BackButton.position = BACK_POSITION.mobile if Global.is_mobile else BACK_POSITION.desktop
@@ -138,7 +140,13 @@ func delete_dlc_button() -> void:
 
 func gamepad_can_visit_child(child: Node) -> bool:
 	if focused:
-		return child != MainButton
+		if child == MainButton:
+			return false
+		if child == BackButton and Levels.modulate.a <= 0.01:
+			return false
+		return true
+	if hub != null and hub.level_focused:
+		return false
 	return child == MainButton
 
 
@@ -222,6 +230,8 @@ func set_number(section: int) -> void:
 
 
 func focus():
+	if focused or (hub != null and hub.level_focused):
+		return
 	if has_node("%BuyDLCButton"):
 		%BuyDLCButton.show()
 	AnimPlayer.pause()
@@ -231,6 +241,8 @@ func focus():
 
 
 func unfocus():
+	if not focused:
+		return
 	if has_node("%BuyDLCButton"):
 		%BuyDLCButton.hide()
 	AnimPlayer.play("float")
@@ -326,6 +338,8 @@ func update_style_boxes(completed : bool):
 
 
 func _on_button_pressed():
+	if focused or (hub != null and hub.level_focused):
+		return
 	AudioManager.play_sfx("zoom_in")
 	if extra:
 		Profile.mark_section_seen(my_section)
@@ -334,7 +348,8 @@ func _on_button_pressed():
 
 
 func _on_back_button_pressed():
-	assert(focused)
+	if not focused:
+		return
 	AudioManager.play_sfx("zoom_out")
 	unfocus()
 

@@ -114,8 +114,6 @@ var _gamepad_hints_hbox: HBoxContainer = null
 
 
 func _ready():
-	if not Global.is_mobile and has_node("%PaintManager"):
-		%PaintManager.gamepad_eraser_toggle.connect(%BrushPicker.switch_eraser_mode)
 	if not Global.is_mobile:
 		_build_gamepad_hints_bar()
 		ControllerManager.device_changed.connect(_on_gamepad_device_changed)
@@ -304,6 +302,9 @@ func _unhandled_input(event):
 	if event.is_action_pressed("return"):
 		if Settings.active or %TutorialDisplay.active:
 			_back_logic()
+		elif ControllerManager.using_gamepad and has_node("%PaintManager") and %PaintManager.active and %PaintManager.gamepad_cursor != null and not %PaintManager.gamepad_cursor.has_focus():
+			ControllerManager.refresh_focus_scope()
+			%PaintManager.gamepad_cursor.claim()
 		elif ControllerManager.using_gamepad and not game_won and not GridNode.disabled and not GridNode.has_focus():
 			ControllerManager.refresh_focus_scope()
 			GridNode.grab_focus()
@@ -331,10 +332,51 @@ func _is_level_nav_usable(c: Node) -> bool:
 
 
 func gamepad_next_focus(from: Control, side: int, is_repeat: bool) -> Control:
+	var paint_cursor: Control = %PaintManager.gamepad_cursor if has_node("%PaintManager") else null
+	if not editor_mode():
+		var left_buttons: Array[Control] = []
+		for c in [BackButton, get_node_or_null("%TutorialButton")]:
+			if _is_level_nav_usable(c):
+				left_buttons.append(c as Control)
+		var right_buttons: Array[Control] = []
+		for c in [ResetButton, Settings.PauseButton if Settings != null else null]:
+			if _is_level_nav_usable(c):
+				right_buttons.append(c as Control)
+		var hud_buttons: Array[Control] = []
+		hud_buttons.append_array(left_buttons)
+		hud_buttons.append_array(right_buttons)
+		if from == GridNode or (paint_cursor != null and from == paint_cursor):
+			if hud_buttons.is_empty():
+				return null
+			if side == SIDE_TOP or side == SIDE_LEFT:
+				return left_buttons[0] if not left_buttons.is_empty() else hud_buttons[0]
+			if side == SIDE_BOTTOM or side == SIDE_RIGHT:
+				return right_buttons[0] if not right_buttons.is_empty() else hud_buttons[hud_buttons.size() - 1]
+			return null
+		var h_idx := hud_buttons.find(from)
+		if h_idx != -1:
+			match side:
+				SIDE_LEFT:
+					if h_idx > 0:
+						return hud_buttons[h_idx - 1]
+					return from if is_repeat else hud_buttons[hud_buttons.size() - 1]
+				SIDE_RIGHT:
+					if h_idx + 1 < hud_buttons.size():
+						return hud_buttons[h_idx + 1]
+					return from if is_repeat else hud_buttons[0]
+				SIDE_BOTTOM:
+					if from == BackButton and left_buttons.size() > 1:
+						return left_buttons[1]
+					return from
+				SIDE_TOP:
+					if left_buttons.size() > 1 and from == left_buttons[1]:
+						return left_buttons[0]
+					return from
+		return null
+
 	var top_row: Array[Control] = []
-	for c in [BackButton, get_node_or_null("%TutorialButton")]:
-		if _is_level_nav_usable(c):
-			top_row.append(c as Control)
+	if _is_level_nav_usable(BackButton):
+		top_row.append(BackButton as Control)
 	if BrushPicker != null and BrushPicker.is_visible_in_tree():
 		for b in BrushPicker.get_ordered_focusables():
 			if _is_level_nav_usable(b):
@@ -343,25 +385,10 @@ func gamepad_next_focus(from: Control, side: int, is_repeat: bool) -> Control:
 		if _is_level_nav_usable(c):
 			top_row.append(c as Control)
 
-	var paint_cursor: Control = %PaintManager.gamepad_cursor if has_node("%PaintManager") else null
 	if from == GridNode or (paint_cursor != null and from == paint_cursor):
-		if top_row.is_empty():
-			return null
-		var anchor: Control = BrushPicker.get_focus_target() if BrushPicker != null else null
-		var anchor_idx := top_row.find(anchor) if anchor != null else -1
-		if anchor_idx == -1:
-			anchor_idx = 0
-		match side:
-			SIDE_LEFT:
-				return top_row[maxi(anchor_idx - 1, 0)]
-			SIDE_RIGHT:
-				return top_row[mini(anchor_idx + 1, top_row.size() - 1)]
-			SIDE_TOP:
-				return top_row[anchor_idx]
-			SIDE_BOTTOM:
-				if editor_mode():
-					return null
-				return top_row[anchor_idx]
+		if side == SIDE_TOP and not top_row.is_empty():
+			var anchor: Control = BrushPicker.get_focus_target() if BrushPicker != null else null
+			return anchor if (anchor != null and top_row.has(anchor)) else top_row[0]
 		return null
 
 	var idx := top_row.find(from)
@@ -378,10 +405,6 @@ func gamepad_next_focus(from: Control, side: int, is_repeat: bool) -> Control:
 			SIDE_TOP:
 				return from
 			SIDE_BOTTOM:
-				if has_node("%PaintManager") and %PaintManager.active and paint_cursor != null and bool(paint_cursor.get("enabled")):
-					return paint_cursor
-				if not editor_mode() and not GridNode.disabled:
-					return GridNode
 				return null
 	return null
 
@@ -468,7 +491,12 @@ func _update_gamepad_hints_bar() -> void:
 		return
 	var seed_label := get_node_or_null("%Seed") as Control
 	var seed_visible := seed_label != null and seed_label.visible and not seed_str.is_empty()
-	_gamepad_hints_bar.offset_bottom = -124.0 if seed_visible else -36.0
+	if editor_mode():
+		_gamepad_hints_bar.offset_bottom = -200.0
+	elif seed_visible:
+		_gamepad_hints_bar.offset_bottom = -124.0
+	else:
+		_gamepad_hints_bar.offset_bottom = -36.0
 	for child in _gamepad_hints_hbox.get_children():
 		_gamepad_hints_hbox.remove_child(child)
 		child.queue_free()
@@ -476,11 +504,19 @@ func _update_gamepad_hints_bar() -> void:
 	if in_paint:
 		_add_hint_entry(["a"], _tr_pad("PAD_PAINT", "Paint"))
 		_add_hint_entry(["b"], _tr_pad("PAD_ERASER", "Eraser"))
+		_add_hint_entry(["x"], _tr_pad("PAD_VISIBILITY", "Visibility"))
+		_add_hint_entry(["y"], _tr_pad("PAD_CLEAR", "Clear"))
 		_add_hint_entry(["lb", "rb"], _tr_pad("PAD_COLOR", "Color"))
+	elif editor_mode() and GridNode.brush_mode == E.BrushMode.Wall:
+		_add_hint_entry(["a"], _tr_pad("PAD_WALL_ADD", "Add wall"))
+		_add_hint_entry(["b"], _tr_pad("PAD_WALL_REMOVE", "Remove wall"))
+		_add_hint_entry(["lb"], _tr_pad("PAD_UNDO", "Undo"))
+		_add_hint_entry(["rb"], _tr_pad("PAD_REDO", "Redo"))
 	else:
 		_add_hint_entry(["lb"], _tr_pad("PAD_UNDO", "Undo"))
 		_add_hint_entry(["rb"], _tr_pad("PAD_REDO", "Redo"))
-		_add_hint_entry(["r3"], _tr_pad("PAD_PREVIEW", "Preview"))
+		if not editor_mode():
+			_add_hint_entry(["r3"], _tr_pad("PAD_PREVIEW", "Preview"))
 
 
 func _on_gamepad_device_changed(_using_gamepad: bool) -> void:
@@ -865,6 +901,7 @@ func _on_brush_picker_brushed_picked(mode : E.BrushMode) -> void:
 	GridNode.set_brush_mode(mode)
 	GridNode.remove_all_preview()
 	_set_brush_cursor()
+	_update_gamepad_hints_bar()
 	if ControllerManager.using_gamepad and not GridNode.disabled:
 		ControllerManager.refresh_focus_scope()
 		GridNode.grab_focus()

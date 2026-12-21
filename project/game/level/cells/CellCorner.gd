@@ -38,12 +38,28 @@ func disable() -> void:
 	active = false
 
 
+const DEFAULT_MODULATE := Color(0.45098, 0.941176, 0.776471, 0.784314)
+const CURSOR_IDLE_COLOR := Color(1.0, 0.85, 0.3, 1.0)
+const CURSOR_ADD_COLOR := Color(0.38, 0.988, 0.537, 1.0)
+const CURSOR_REMOVE_COLOR := Color(1.0, 0.39, 0.39, 1.0)
+
+
 ## With the wall brush on, every corner is already showing, so the one the
 ## gamepad cursor is on has to stand out from the rest.
-func set_gamepad_cursor(on: bool) -> void:
+func set_gamepad_cursor(on: bool, drag_state: int = E.MouseDragState.None) -> void:
 	pivot_offset = size / 2.0
-	scale = Vector2(1.5, 1.5) if on else Vector2.ONE
-	modulate = Color(1.0, 0.85, 0.3) if on else Color.WHITE
+	if not on:
+		scale = Vector2.ONE
+		modulate = DEFAULT_MODULATE
+		return
+	scale = Vector2(1.5, 1.5)
+	match drag_state:
+		E.MouseDragState.Wall:
+			modulate = CURSOR_ADD_COLOR
+		E.MouseDragState.RemoveWall:
+			modulate = CURSOR_REMOVE_COLOR
+		_:
+			modulate = CURSOR_IDLE_COLOR
 
 
 func error() -> void:

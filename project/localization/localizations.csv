@@ -539,3 +539,7 @@ PAD_ERASER,Eraser,Borracha,Borracha
 PAD_COLOR,Color,Cor,Cor
 PAD_GRID_MOVE,Move cursor in the grid,Move o cursor no tabuleiro,Move o cursor no tabuleiro
 PAD_TOOLBAR_NAV,Navigate brushes and buttons,Navega entre pincéis e botões,Navega entre pincéis e botões
+PAD_VISIBILITY,Visibility,Visibilidade,Visibilidade
+PAD_CLEAR,Clear,Limpar,Limpar
+PAD_WALL_ADD,Add wall,Adicionar parede,Adicionar parede
+PAD_WALL_REMOVE,Remove wall,Remover parede,Remover parede

@@ -107,9 +107,26 @@ func _unhandled_input(event):
 		_back_logic()
 
 
+func _is_hub_transitioning(hub) -> bool:
+	if hub == null or not hub.level_focused:
+		return false
+	var sec = hub.get_focused_section()
+	if sec == null or not sec.focused:
+		return true
+	return sec.Levels.modulate.a <= 0.01
+
+
 func gamepad_can_visit_child(child: Node) -> bool:
 	var n := child.name
-	if n == &"SettingsScreen" or n == &"Camera2D":
+	if n == &"Camera2D":
+		return true
+	if n == &"SettingsScreen":
+		if Settings.active:
+			return true
+		if cur_state == STATES.LEVEL_HUB and _is_hub_transitioning(LevelHub):
+			return false
+		if cur_state == STATES.EXTRA_LEVEL_HUB and has_node("%ExtraLevelHub") and _is_hub_transitioning(%ExtraLevelHub):
+			return false
 		return true
 	match cur_state:
 		STATES.MAIN_MENU:
@@ -297,12 +314,16 @@ func _back_logic() -> void:
 		_on_exit_button_pressed()
 	elif cur_state == STATES.LEVEL_HUB:
 		if LevelHub.level_focused:
-			LevelHub.get_focused_section()._on_back_button_pressed()
+			var sec = LevelHub.get_focused_section()
+			if sec != null:
+				sec._on_back_button_pressed()
 		else:
 			_on_back_button_pressed()
 	elif cur_state == STATES.EXTRA_LEVEL_HUB:
 		if %ExtraLevelHub.level_focused:
-			%ExtraLevelHub.get_focused_section()._on_back_button_pressed()
+			var sec = %ExtraLevelHub.get_focused_section()
+			if sec != null:
+				sec._on_back_button_pressed()
 		else:
 			_on_back_button_pressed()
 

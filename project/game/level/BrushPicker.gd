@@ -46,6 +46,7 @@ var _cycle_prev: GamepadGlyph
 var _cycle_next: GamepadGlyph
 var _dpad_left: GamepadGlyph
 var _dpad_right: GamepadGlyph
+var _selected_mode: E.BrushMode = E.BrushMode.Water
 
 @onready var Images = {
 	"self": $CenterContainer/HBoxContainer/PanelContainer/Images,
@@ -73,6 +74,7 @@ func _ready():
 	%PanelContainer.visible = true
 	%MarkerContainer.visible = false
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)
+	ControllerManager.device_changed.connect(_on_device_changed)
 	_on_dark_mode_changed(Profile.get_option("dark_mode"))
 	setup(editor_mode, false)
 	for button in E.BrushMode.values():
@@ -81,23 +83,27 @@ func _ready():
 	AnimPlayer.play("startup")
 
 
+func _exit_tree() -> void:
+	if ControllerManager.device_changed.is_connected(_on_device_changed):
+		ControllerManager.device_changed.disconnect(_on_device_changed)
+
+
+func _on_device_changed(_using_gamepad: bool) -> void:
+	_sync_brush_button_pressed()
+
+
+func _sync_brush_button_pressed() -> void:
+	var hide_selection: bool = not editor_mode and ControllerManager.using_gamepad
+	for button in Buttons.keys():
+		(Buttons[button] as BaseButton).set_pressed_no_signal(false if hide_selection else (button == _selected_mode))
+
+
 func _build_gamepad_glyphs() -> void:
 	if Global.is_mobile:
 		return
 	for brush in Buttons:
 		var button: Control = Buttons[brush]
-		var glyph := _new_glyph("a")
-		button.add_child(glyph)
-		glyph.anchor_left = 1.0
-		glyph.anchor_right = 1.0
-		glyph.anchor_top = 1.0
-		glyph.anchor_bottom = 1.0
-		var wanted := GamepadGlyph.natural_size("a", GLYPH_SIZE)
-		glyph.offset_left = -wanted.x - GLYPH_MARGIN
-		glyph.offset_right = -GLYPH_MARGIN
-		glyph.offset_top = -wanted.y - GLYPH_MARGIN
-		glyph.offset_bottom = -GLYPH_MARGIN
-		_brush_glyphs[brush] = glyph
+		_brush_glyphs[brush] = GamepadGlyph.pin_below(button, "a", GLYPH_SIZE)
 	# Anchor LB/RB directly under MarkerColor (no per-frame _process polling).
 	var marker_color := %MarkerColor as Control
 	var cap_size := GamepadGlyph.natural_size("lb", 72.0)
@@ -125,7 +131,13 @@ func _build_gamepad_glyphs() -> void:
 	_cycle_next.offset_bottom = 6.0 + cap_size.y
 	marker_color.add_child(_cycle_next)
 
-	GamepadGlyph.pin_below(%MarkerButton, "back", 96.0)
+	GamepadGlyph.pin_below(%Eraser, "b", 76.0)
+	GamepadGlyph.pin_below(%Visibility, "x", 76.0)
+	var clear_btn := get_node_or_null("CenterContainer/HBoxContainer/MarkerContainer/Buttons/Clear") as Control
+	if clear_btn != null:
+		GamepadGlyph.pin_below(clear_btn, "y", 76.0)
+
+	GamepadGlyph.pin_below(%MarkerButton, "back", 104.0)
 	var hbox := $CenterContainer/HBoxContainer as HBoxContainer
 	_dpad_left = GamepadGlyph.new()
 	_dpad_left.glyph = "dpad_left"
@@ -139,6 +151,7 @@ func _build_gamepad_glyphs() -> void:
 	_dpad_right.custom_minimum_size = Vector2(96.0, 96.0)
 	_dpad_right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hbox.add_child(_dpad_right)
+	_sync_gamepad_focus_access()
 	_update_brush_glyphs()
 
 
@@ -150,10 +163,7 @@ func _new_glyph(which: String) -> GamepadGlyph:
 
 
 func _selected_brush() -> E.BrushMode:
-	for brush in Buttons:
-		if Buttons[brush].button_pressed:
-			return brush
-	return E.BrushMode.Water
+	return _selected_mode
 
 
 func get_ordered_focusables() -> Array[Control]:
@@ -189,6 +199,23 @@ func get_focus_target() -> Control:
 	return null
 
 
+func _sync_gamepad_focus_access() -> void:
+	for node in [%PanelContainer, %MarkerContainer, %MarkerButton]:
+		if node == null:
+			continue
+		if editor_mode:
+			if node.is_in_group(ControllerManager.SKIP_GROUP):
+				node.remove_from_group(ControllerManager.SKIP_GROUP)
+		else:
+			if not node.is_in_group(ControllerManager.SKIP_GROUP):
+				node.add_to_group(ControllerManager.SKIP_GROUP)
+	var show_dpad: bool = editor_mode and not marker_mode_active
+	if _dpad_left != null:
+		_dpad_left.active = show_dpad
+	if _dpad_right != null:
+		_dpad_right.active = show_dpad
+
+
 func _update_brush_glyphs() -> void:
 	if _brush_glyphs.is_empty():
 		return
@@ -206,16 +233,16 @@ func _update_brush_glyphs() -> void:
 			else:
 				g.active = false
 		return
-	var slot_map := {
-		GamepadGridCursor.resolve_brush(selected, GamepadGridCursor.Slot.PRIMARY, false): "a",
-		GamepadGridCursor.resolve_brush(selected, GamepadGridCursor.Slot.SECONDARY, false): "b",
-		GamepadGridCursor.resolve_brush(selected, GamepadGridCursor.Slot.ALT_PRIMARY, false): "x",
-		GamepadGridCursor.resolve_brush(selected, GamepadGridCursor.Slot.ALT_SECONDARY, false): "y",
+	var fixed_map := {
+		E.BrushMode.Water: "a",
+		E.BrushMode.NoWater: "b",
+		E.BrushMode.Boat: "x",
+		E.BrushMode.NoBoat: "y",
 	}
 	for brush in _brush_glyphs:
 		var g: GamepadGlyph = _brush_glyphs[brush]
-		if slot_map.has(brush):
-			g.glyph = slot_map[brush]
+		if fixed_map.has(brush) and Buttons[brush].visible:
+			g.glyph = fixed_map[brush]
 			g.active = true
 		else:
 			g.active = false
@@ -232,6 +259,14 @@ func _unhandled_input(event):
 			return
 		elif btn == JOY_BUTTON_RIGHT_SHOULDER:
 			pick_next_marker_color()
+			accept_event()
+			return
+		elif btn == JOY_BUTTON_X:
+			switch_marker_visibility_mode()
+			accept_event()
+			return
+		elif btn == JOY_BUTTON_Y:
+			_on_clear_pressed()
 			accept_event()
 			return
 	if event.is_action_pressed("pick_prev_brush"):
@@ -278,8 +313,9 @@ func setup(editor_mode_: bool, fast_mode: bool) -> void:
 	for editor_button in [E.BrushMode.NoWater, E.BrushMode.NoBoat]:
 		Images[editor_button].set_visible(not editor_mode)
 		Buttons[editor_button].set_visible(not editor_mode)
-	for button in Buttons.keys():
-		Buttons[button].button_pressed = (button == E.BrushMode.Water)
+	_selected_mode = E.BrushMode.Water
+	_sync_brush_button_pressed()
+	_sync_gamepad_focus_access()
 	_update_brush_glyphs()
 	custom_minimum_size = ButtonsContainer.size
 	if fast_mode:
@@ -289,11 +325,13 @@ func setup(editor_mode_: bool, fast_mode: bool) -> void:
 func enable_brush(brush_type : E.BrushMode) -> void:
 	Images[brush_type].set_visible(true)
 	Buttons[brush_type].set_visible(true)
+	_update_brush_glyphs()
 
 
 func disable_brush(brush_type : E.BrushMode) -> void:
 	Images[brush_type].set_visible(false)
 	Buttons[brush_type].set_visible(false)
+	_update_brush_glyphs()
 
 
 func get_valid_buttons() -> Array[E.BrushMode]:
@@ -311,9 +349,8 @@ func pick_next_brush() -> void:
 	
 	var i = 0
 	for button_key in valid_buttons:
-		var button_node = Buttons[button_key]
 		i += 1
-		if button_node.button_pressed:
+		if button_key == _selected_mode:
 			break
 	i = i % valid_buttons.size()
 	_on_button_pressed(valid_buttons[i])
@@ -325,8 +362,7 @@ func pick_previous_brush() -> void:
 	
 	var i = valid_buttons.size() - 1
 	for button_key in valid_buttons:
-		var button_node = Buttons[button_key]
-		if button_node.button_pressed:
+		if button_key == _selected_mode:
 			break
 		i += 1
 	i = i % valid_buttons.size()
@@ -376,8 +412,8 @@ func _on_button_pressed(mode: E.BrushMode):
 		if player.assigned_animation != "disappear":
 			player.play(&"disappear")
 	# Doing radio logic by hand since Godot`s isn`t working for some reason
-	for button in Buttons.keys():
-		Buttons[button].button_pressed = (button == mode)
+	_selected_mode = mode
+	_sync_brush_button_pressed()
 	_update_brush_glyphs()
 	brushed_picked.emit(mode)
 
@@ -396,7 +432,6 @@ func _on_dark_mode_changed(is_dark):
 	for button in Buttons.values():
 		button.texture_pressed = images.picker_pressed
 		button.texture_hover = images.picker_hover
-		button.texture_focused = images.picker_hover
 
 
 func _on_button_mouse_entered():
@@ -410,6 +445,7 @@ func _on_marker_button_toggled(button_pressed):
 	%MarkerContainer.visible = button_pressed
 	if marker_mode_active:
 		return_marker_buttons_state()
+	_sync_gamepad_focus_access()
 	marker_button_toggled.emit(button_pressed)
 
 

@@ -82,6 +82,7 @@ func update_sections() -> void:
 	var idx := 1
 	for section in Sections.get_children():
 		section.set_number(idx)
+		section.hub = self
 		var unlocked := level_lister.get_max_unlocked_level(idx)
 		var is_disabled := false
 		if level_lister.section_disabled(idx):
@@ -151,13 +152,20 @@ func _on_level_section_enable_focus(pos, my_section, extra):
 
 
 func _on_level_section_disable_focus():
+	var prev_section = get_focused_section()
 	disable_focus.emit()
 	#Wait a frame to any back button event wont also trigger on level hub
 	await get_tree().process_frame
 	level_focused = false
+	section_focused = -1
 	if has_node("ScrollContainer"):
 		var h: DisableableScrollContainer = get_node("ScrollContainer")
 		h.disable_scroll = false
+	if ControllerManager.using_gamepad:
+		ControllerManager.refresh_focus_scope()
+		if prev_section != null and is_instance_valid(prev_section) and not prev_section.MainButton.disabled and prev_section.MainButton.is_visible_in_tree():
+			prev_section.MainButton.grab_focus()
+			ControllerManager.call_deferred(&"refresh_focus_scope")
 
 func get_focused_section():
 	if not level_focused:

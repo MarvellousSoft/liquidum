@@ -17,14 +17,65 @@ signal tutorial_closed
 var active = false
 var tutorials = []
 var idx = 0
+var _dpad_left: GamepadGlyph = null
+var _dpad_right: GamepadGlyph = null
 
 func _ready():
 	add_to_group(ControllerManager.MODAL_GROUP)
+	if not Global.is_mobile and has_node("VBox/HBoxContainer"):
+		var hbox := $VBox/HBoxContainer as HBoxContainer
+		_dpad_left = GamepadGlyph.new()
+		_dpad_left.glyph = "dpad_left"
+		_dpad_left.custom_minimum_size = Vector2(110.0, 110.0)
+		_dpad_left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hbox.add_child(_dpad_left)
+		hbox.move_child(_dpad_left, %Back.get_index() + 1)
+
+		_dpad_right = GamepadGlyph.new()
+		_dpad_right.glyph = "dpad_right"
+		_dpad_right.custom_minimum_size = Vector2(110.0, 110.0)
+		_dpad_right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hbox.add_child(_dpad_right)
+		hbox.move_child(_dpad_right, %Forward.get_index())
+		ControllerManager.device_changed.connect(_on_device_changed)
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)
 	_on_dark_mode_changed(Profile.get_option("dark_mode"))
 	modulate.a = 0.0
 	hide()
 	setup()
+
+
+func _exit_tree() -> void:
+	if ControllerManager.device_changed.is_connected(_on_device_changed):
+		ControllerManager.device_changed.disconnect(_on_device_changed)
+
+
+func _on_device_changed(_using_gamepad: bool) -> void:
+	_sync_nav_controls()
+
+
+func _sync_nav_controls() -> void:
+	var has_multi: bool = tutorials.size() > 1
+	var pad := ControllerManager.using_gamepad
+	%Back.visible = has_multi and not pad
+	%Forward.visible = has_multi and not pad
+	if _dpad_left != null:
+		_dpad_left.active = has_multi
+	if _dpad_right != null:
+		_dpad_right.active = has_multi
+
+
+func gamepad_next_focus(from: Control, side: int, _is_repeat: bool) -> Control:
+	if tutorials.size() > 1:
+		if side == SIDE_LEFT:
+			_on_back_pressed()
+			AudioManager.play_sfx("button_hover")
+			return from
+		if side == SIDE_RIGHT:
+			_on_forward_pressed()
+			AudioManager.play_sfx("button_hover")
+			return from
+	return from
 
 
 func _process(dt):
@@ -67,8 +118,7 @@ func setup():
 				
 	idx = tutorials.size() - 1
 	update_tutorial()
-	%Back.visible = tutorials.size() > 1
-	%Forward.visible = tutorials.size() > 1
+	_sync_nav_controls()
 
 func show_level_tutorial(section: int, level: int, is_extra := false) -> void:
 	var tutorial: String = ExtraLevelLister.get_level_tutorial(section, level) if is_extra else FileManager.load_campaign_level_data(section, level).tutorial
@@ -79,8 +129,7 @@ func show_level_tutorial(section: int, level: int, is_extra := false) -> void:
 			# reachable from inside it, it just isn't listed with the rest
 			tutorials.append(tutorial)
 			at = tutorials.size() - 1
-			%Back.visible = tutorials.size() > 1
-			%Forward.visible = tutorials.size() > 1
+			_sync_nav_controls()
 		idx = at
 		update_tutorial()
 
@@ -88,6 +137,7 @@ func enable():
 	if tutorials.is_empty():
 		return
 	active = true
+	_sync_nav_controls()
 
 
 func disable():
@@ -109,7 +159,7 @@ func update_tutorial():
 
 
 func _on_back_pressed():
-	idx = (idx - 1)%tutorials.size()
+	idx = posmod(idx - 1, tutorials.size())
 	update_tutorial()
 
 func _on_forward_pressed():

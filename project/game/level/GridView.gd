@@ -160,15 +160,35 @@ func gamepad_focus_point() -> Vector2:
 	return (get_global_transform_with_canvas() * Rect2(Vector2.ZERO, size)).get_center()
 
 
-## The ring stops at the board, so the outer bar hints have to be named for it
-## to reach them; cell-internal hints are excluded.
+## In puzzle mode only HUD buttons are navigated via D-Pad. In editor mode,
+## expose the +/- row/column size buttons and all hint editor/visibility buttons.
 func gamepad_extra_focusables() -> Array[Control]:
-	if disabled:
+	if disabled or not editor_mode:
 		return []
 	var valid: Array[Control] = []
-	for h in _gamepad_hints:
-		if is_instance_valid(h):
-			valid.append(h)
+	for container in [EditColumnSize, EditRowSize]:
+		if container != null and is_instance_valid(container) and container.visible:
+			for child in container.get_children():
+				if child is BaseButton and (child as BaseButton).visible and not (child as BaseButton).disabled:
+					valid.append(child as Control)
+	for bar in HintBars.values():
+		if bar == null or not is_instance_valid(bar) or not bar.visible:
+			continue
+		for node in bar.find_children("", "Hint", true, false):
+			if node is Hint and is_instance_valid(node) and node.visible and not (node as Hint).is_cell_hint:
+				var eb: Control = (node as Hint).EditorButtons
+				if eb != null and eb.visible:
+					for btn in eb.get_children():
+						if btn is BaseButton and (btn as BaseButton).visible and not (btn as BaseButton).disabled:
+							valid.append(btn as Control)
+	for row_node in Columns.get_children():
+		for cell in row_node.get_children():
+			if cell is RegularCell and cell.CellHints != null and cell.CellHints.visible:
+				var h := cell.CellHints.get_node_or_null("Hint") as Hint
+				if h != null and h.visible and h.EditorButtons != null and h.EditorButtons.visible:
+					for btn in h.EditorButtons.get_children():
+						if btn is BaseButton and (btn as BaseButton).visible and not (btn as BaseButton).disabled:
+							valid.append(btn as Control)
 	return valid
 
 

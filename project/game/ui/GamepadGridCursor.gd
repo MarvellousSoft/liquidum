@@ -54,22 +54,11 @@ static func resolve_brush(selected_brush: E.BrushMode, slot: Slot, editor_mode: 
 				return E.BrushMode.Water if selected_brush == E.BrushMode.Boat else E.BrushMode.Boat
 			_:
 				return NO_ACTION
-	var boat_selected := selected_brush == E.BrushMode.Boat or selected_brush == E.BrushMode.NoBoat
-	if boat_selected:
-		match slot:
-			Slot.PRIMARY:
-				return E.BrushMode.Boat if selected_brush == E.BrushMode.Boat else E.BrushMode.NoBoat
-			Slot.SECONDARY:
-				return E.BrushMode.NoBoat if selected_brush == E.BrushMode.Boat else E.BrushMode.Boat
-			Slot.ALT_PRIMARY:
-				return E.BrushMode.Water
-			Slot.ALT_SECONDARY:
-				return E.BrushMode.NoWater
 	match slot:
 		Slot.PRIMARY:
-			return E.BrushMode.NoWater if selected_brush == E.BrushMode.NoWater else E.BrushMode.Water
+			return E.BrushMode.Water
 		Slot.SECONDARY:
-			return E.BrushMode.Water if selected_brush == E.BrushMode.NoWater else E.BrushMode.NoWater
+			return E.BrushMode.NoWater
 		Slot.ALT_PRIMARY:
 			return E.BrushMode.Boat
 		Slot.ALT_SECONDARY:
@@ -177,6 +166,7 @@ func _handle_slot_press(slot: Slot) -> void:
 			_view.cell_corner_pressed_main_button(corner_row, corner_col)
 		elif slot == Slot.SECONDARY:
 			_view.cell_corner_pressed_second_button(corner_row, corner_col)
+		_refresh_corner_visual()
 		return
 	var brush := resolve_brush(_view.brush_mode, slot, _view.editor_mode)
 	if brush == NO_ACTION:
@@ -240,11 +230,15 @@ func _enter_current() -> void:
 	_view._on_cell_mouse_entered(pos.i, pos.j, pos.loc)
 
 
+func _refresh_corner_visual() -> void:
+	if _marked_corner != null and is_instance_valid(_marked_corner):
+		_marked_corner.set_gamepad_cursor(true, _view.mouse_hold_status)
+
+
 func _enter_corner() -> void:
 	_unmark_corner()
 	_marked_corner = _view.get_cell_corner(corner_row, corner_col)
-	if _marked_corner != null:
-		_marked_corner.set_gamepad_cursor(true)
+	_refresh_corner_visual()
 	if _view.mouse_hold_status == E.MouseDragState.Wall \
 			or _view.mouse_hold_status == E.MouseDragState.RemoveWall:
 		_view._on_cell_corner_mouse_entered(corner_row, corner_col)
@@ -260,3 +254,4 @@ func _release_drag() -> void:
 	if is_instance_valid(_view):
 		_view.mouse_hold_status = E.MouseDragState.None
 		_view.previous_wall_index = []
+		_refresh_corner_visual()

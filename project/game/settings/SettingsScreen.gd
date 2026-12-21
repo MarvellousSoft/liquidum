@@ -46,12 +46,29 @@ const TAB_CONTAINER_PATH := "Settings/CenterContainer/VBoxContainer/TabContainer
 
 var active := false
 var is_disabled := false
+var _tab_prev: GamepadGlyph = null
+var _tab_next: GamepadGlyph = null
 
 func _ready():
 	$Settings.add_to_group(ControllerManager.MODAL_GROUP)
 	if not Global.is_mobile:
-		GamepadGlyph.pin_below(PauseButton, "start", 140.0)
+		GamepadGlyph.pin_below(PauseButton, "start", 240.0)
 	_add_gamepad_controls()
+	if not Global.is_mobile and has_node(TAB_CONTAINER_PATH):
+		var tabs := get_node(TAB_CONTAINER_PATH) as TabContainer
+		var settings_ctrl := $Settings as Control
+		_tab_prev = GamepadGlyph.new()
+		_tab_prev.glyph = "lb"
+		_tab_prev.size = Vector2(96.0, 96.0)
+		settings_ctrl.add_child(_tab_prev)
+		_tab_next = GamepadGlyph.new()
+		_tab_next.glyph = "rb"
+		_tab_next.size = Vector2(96.0, 96.0)
+		settings_ctrl.add_child(_tab_next)
+		tabs.resized.connect(call_deferred.bind(&"_position_tab_glyphs"))
+		tabs.tab_changed.connect(func(_t): call_deferred(&"_position_tab_glyphs"))
+		tabs.visibility_changed.connect(call_deferred.bind(&"_position_tab_glyphs"))
+		ControllerManager.device_changed.connect(_on_device_changed_tab_glyphs)
 	if not Global.is_mobile and has_node(CONTROLS_SCROLL_PATH):
 		get_node(CONTROLS_SCROLL_PATH).add_to_group(ControllerManager.FOCUSABLE_GROUP)
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)
@@ -76,6 +93,76 @@ func _ready():
 func _exit_tree() -> void:
 	if Profile.show_grid_preview_changed.is_connected(_on_show_grid_preview_changed):
 		Profile.show_grid_preview_changed.disconnect(_on_show_grid_preview_changed)
+	if ControllerManager.device_changed.is_connected(_on_device_changed_tab_glyphs):
+		ControllerManager.device_changed.disconnect(_on_device_changed_tab_glyphs)
+
+
+func _on_device_changed_tab_glyphs(_using_gamepad: bool) -> void:
+	call_deferred(&"_position_tab_glyphs")
+
+
+func _position_tab_glyphs() -> void:
+	if _tab_prev == null or _tab_next == null or not has_node(TAB_CONTAINER_PATH):
+		return
+	var tabs := get_node(TAB_CONTAINER_PATH) as TabContainer
+	var bar := tabs.get_tab_bar()
+	if bar == null or bar.tab_count <= 0:
+		return
+	var settings_ctrl := $Settings as Control
+	var to_local := settings_ctrl.get_global_transform_with_canvas().affine_inverse() * bar.get_global_transform_with_canvas()
+	var first_rect := to_local * bar.get_tab_rect(0)
+	var last_rect := to_local * bar.get_tab_rect(bar.tab_count - 1)
+	_tab_prev.position = Vector2(first_rect.position.x - _tab_prev.size.x - 20.0, first_rect.get_center().y - _tab_prev.size.y * 0.5)
+	_tab_next.position = Vector2(last_rect.end.x + 20.0, last_rect.get_center().y - _tab_next.size.y * 0.5)
+
+
+func _collect_ordered_focusables(node: Node, out: Array[Control]) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	if node is Control:
+		var c := node as Control
+		if not c.visible:
+			return
+		if c is BaseButton:
+			if not (c as BaseButton).disabled:
+				out.append(c)
+			return
+		if c is Slider or c is LineEdit or c is TextEdit or c.is_in_group(ControllerManager.FOCUSABLE_GROUP):
+			out.append(c)
+			return
+	for child in node.get_children():
+		_collect_ordered_focusables(child, out)
+
+
+func gamepad_next_focus(from: Control, side: int, is_repeat: bool) -> Control:
+	if not active or Global.is_mobile or not has_node(TAB_CONTAINER_PATH):
+		return null
+	var tabs := get_node(TAB_CONTAINER_PATH) as TabContainer
+	var items: Array[Control] = []
+	var bar := tabs.get_tab_bar()
+	if bar != null and is_instance_valid(bar) and bar.visible:
+		items.append(bar)
+	var page := tabs.get_current_tab_control()
+	if page != null:
+		_collect_ordered_focusables(page, items)
+	for btn in [%BackButton, %QuitButton]:
+		if btn is BaseButton and btn.is_visible_in_tree() and not (btn as BaseButton).disabled:
+			items.append(btn as Control)
+	var idx := items.find(from)
+	if idx == -1:
+		return null
+	match side:
+		SIDE_BOTTOM:
+			if idx + 1 < items.size():
+				return items[idx + 1]
+			return from if is_repeat else items[0]
+		SIDE_TOP:
+			if idx > 0:
+				return items[idx - 1]
+			return from if is_repeat else items[items.size() - 1]
+		SIDE_LEFT, SIDE_RIGHT:
+			return from
+	return null
 
 
 ## Mobile lays the same list out as one grid, so it is left alone.
@@ -233,6 +320,7 @@ func setup_values() -> void:
 	if Global.is_demo:
 		%UnlockVBox.hide()
 		%MiscellaneousLabel.hide()
+	call_deferred(&"_position_tab_glyphs")
 
 
 func set_level_name(level_name: String, section := -1, level := -1) ->  void:

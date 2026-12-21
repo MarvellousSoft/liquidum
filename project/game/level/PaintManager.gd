@@ -30,6 +30,7 @@ var erasing := false
 var cooldown := 0.0
 var gamepad_cursor: Control = null
 var _gamepad_drawing := false
+var _gamepad_erasing := false
 
 func _ready() -> void:
 	Global.starting_quit.connect(hide)
@@ -83,6 +84,7 @@ func _input(event):
 func apply_cooldown():
 	erasing = false
 	_gamepad_drawing = false
+	_gamepad_erasing = false
 	_stop_line()
 	cooldown += COOLDOWN
 
@@ -161,11 +163,9 @@ func _move_gamepad_cursor(dt: float) -> void:
 		return
 	gamepad_cursor.move(stick, dt, _draw_bounds())
 	# A stick sends no motion events, so the stroke grows from here instead.
-	if not _gamepad_drawing:
-		return
-	if eraser_mode:
-		_try_to_erase(%Lines.to_local(gamepad_cursor.last_tip()), _paint_position())
-	else:
+	if _gamepad_erasing:
+		_try_to_erase(%Lines.to_local(gamepad_cursor.last_tip()), %Lines.to_local(gamepad_cursor.tip()))
+	elif _gamepad_drawing:
 		_increase_line()
 
 
@@ -180,32 +180,41 @@ func _gamepad_input(event: InputEvent) -> void:
 	var button := (event as InputEventJoypadButton).button_index
 	if button == JOY_BUTTON_B:
 		if event.pressed:
-			gamepad_eraser_toggle.emit()
+			_gamepad_erasing = true
+			_gamepad_drawing = false
+			_stop_line()
+			erasing = true
+			var tip_local: Vector2 = %Lines.to_local(gamepad_cursor.tip())
+			_try_to_erase(tip_local - Vector2(2.0, 2.0), tip_local + Vector2(2.0, 2.0))
+		else:
+			_gamepad_erasing = false
+			erasing = false
 		get_viewport().set_input_as_handled()
 		return
 	if button != GAMEPAD_DRAW_BUTTON:
 		return
 	if event.pressed:
 		_gamepad_drawing = true
-		if eraser_mode:
-			erasing = true
-		else:
-			_start_new_line()
+		_gamepad_erasing = false
+		erasing = false
+		_start_new_line()
 	else:
-		_stop_gamepad_stroke()
+		_gamepad_drawing = false
+		_stop_line()
 	get_viewport().set_input_as_handled()
 
 
 func _stop_gamepad_stroke() -> void:
-	if not _gamepad_drawing:
+	if not _gamepad_drawing and not _gamepad_erasing:
 		return
 	_gamepad_drawing = false
+	_gamepad_erasing = false
 	erasing = false
 	_stop_line()
 
 
 func _paint_position() -> Vector2:
-	if _gamepad_drawing:
+	if _gamepad_drawing or _gamepad_erasing:
 		return %Lines.to_local(gamepad_cursor.tip())
 	return %Lines.get_local_mouse_position()
 

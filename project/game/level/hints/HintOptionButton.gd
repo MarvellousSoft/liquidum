@@ -9,6 +9,12 @@ var hover := false
 
 func _ready():
 	BG.modulate.a = 0.0
+	focus_entered.connect(_on_focus_entered)
+	focus_exited.connect(_on_mouse_exited)
+
+
+func _on_focus_entered():
+	hover = true
 
 
 func _process(dt):
