@@ -154,27 +154,47 @@ class ControllerSelect extends Control:
 		visible = (which != E.None)
 		queue_redraw()
 
+	const CORNER_RADIUS := 44.0
+	const CORNER_LEG := 132.0
+	const STROKE_WIDTH := 22.0
+
 	func _draw() -> void:
 		if shape == E.None:
 			return
-		if shape == E.Waters.Single:
-			var style := StyleBoxFlat.new()
-			style.bg_color = fill_color
-			style.border_color = stroke_color
-			style.set_border_width_all(22)
-			style.set_corner_radius_all(44)
-			style.corner_detail = 16
-			style.anti_aliasing = true
-			draw_style_box(style, Rect2(24.0, 24.0, 452.0, 452.0))
-			return
-		var pts := _triangle_points(shape)
+		var pts := _shape_points(shape)
 		if pts.is_empty():
 			return
-		var rounded := _round_polygon(pts, 30.0)
-		draw_colored_polygon(rounded, fill_color)
-		var outline := rounded.duplicate()
-		outline.append(rounded[0])
-		draw_polyline(outline, stroke_color, 22.0, true)
+		draw_colored_polygon(_round_polygon(pts, CORNER_RADIUS), fill_color)
+		var n := pts.size()
+		for i in n:
+			draw_polyline(_corner_bracket(pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n]), stroke_color, STROKE_WIDTH, true)
+
+	func _shape_points(which: int) -> PackedVector2Array:
+		if which == E.Waters.Single:
+			return PackedVector2Array([Vector2(24.0, 24.0), Vector2(476.0, 24.0), Vector2(476.0, 476.0), Vector2(24.0, 476.0)])
+		return _triangle_points(which)
+
+	## Only each corner is stroked, with a short leg running down the two edges
+	## that meet there, so every shape reads from its corners alone. The short
+	## diagonal of a half cell clamps the leg so the legs never meet.
+	func _corner_bracket(prev: Vector2, curr: Vector2, next: Vector2) -> PackedVector2Array:
+		var to_prev := (prev - curr).normalized()
+		var to_next := (next - curr).normalized()
+		var to_prev_len := curr.distance_to(prev)
+		var to_next_len := curr.distance_to(next)
+		var radius := minf(CORNER_RADIUS, minf(to_prev_len, to_next_len) * 0.3)
+		var prev_leg := maxf(minf(CORNER_LEG, to_prev_len * 0.4), radius)
+		var next_leg := maxf(minf(CORNER_LEG, to_next_len * 0.4), radius)
+		var out := PackedVector2Array([curr + to_prev * prev_leg])
+		var start := curr + to_prev * radius
+		var end := curr + to_next * radius
+		var steps := 8
+		for s in steps + 1:
+			var t := float(s) / float(steps)
+			var u := 1.0 - t
+			out.append(u * u * start + 2.0 * u * t * curr + t * t * end)
+		out.append(curr + to_next * next_leg)
+		return out
 
 	func _triangle_points(which: int) -> PackedVector2Array:
 		var m := 28.0
