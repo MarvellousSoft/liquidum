@@ -106,19 +106,15 @@ var marathon_total := -1
 var seed_str := ""
 var manually_seeded := false
 var fully_setup := false
-var _level_started := false
 var extra_section := -1
 var extra_level_number := -1
 var recurring_marathon_left := -1
-var _gamepad_hints_bar: PanelContainer = null
-var _gamepad_hints_hbox: HBoxContainer = null
+var _gamepad: LevelGamepadController = null
 
 
 func _ready():
-	if not Global.is_mobile:
-		_build_gamepad_hints_bar()
-		ControllerManager.device_changed.connect(_on_gamepad_device_changed)
-		Profile.invert_mouse_changed.connect(_on_invert_mouse_changed)
+	_gamepad = LevelGamepadController.new(self)
+	_gamepad.setup()
 	Global.dev_mode_toggled.connect(_on_dev_mode_toggled)
 	Profile.show_timer_changed.connect(_on_show_timer_changed)
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)
@@ -233,10 +229,6 @@ func _enter_tree():
 
 
 func _exit_tree() -> void:
-	if ControllerManager.device_changed.is_connected(_on_gamepad_device_changed):
-		ControllerManager.device_changed.disconnect(_on_gamepad_device_changed)
-	if Profile.invert_mouse_changed.is_connected(_on_invert_mouse_changed):
-		Profile.invert_mouse_changed.disconnect(_on_invert_mouse_changed)
 	CursorManager.reset_cursor()
 	if workshop_id != -1 and SteamManager.enabled:
 		SteamManager.steam.stopPlaytimeTracking([workshop_id])
@@ -280,285 +272,22 @@ func _notification(what: int) -> void:
 		_back_logic()
 
 func _unhandled_input(event):
-	if event is InputEventJoypadButton and event.pressed:
-		var btn := (event as InputEventJoypadButton).button_index
-		if btn == JOY_BUTTON_START and not game_won and not Settings.is_disabled and not %TutorialDisplay.active and not ConfirmationScreen.active:
-			Settings.toggle_pause()
-			accept_event()
-			return
-		if btn == JOY_BUTTON_RIGHT_STICK and ControllerManager.using_gamepad and not game_won and not Settings.active and not %TutorialDisplay.active and not ConfirmationScreen.active and not %PaintManager.active:
-			GridNode.toggle_gamepad_preview()
-			accept_event()
-			return
-		if btn == JOY_BUTTON_LEFT_STICK and ControllerManager.using_gamepad and not game_won and not Settings.active and not %TutorialDisplay.active and not %PaintManager.active:
-			if GridNode.has_focus():
-				var target: Control = BrushPicker.get_focus_target()
-				if target == null:
-					target = BackButton
-				if target != null and is_instance_valid(target):
-					ControllerManager.refresh_focus_scope()
-					target.grab_focus()
-			elif not GridNode.disabled:
-				ControllerManager.refresh_focus_scope()
-				GridNode.grab_focus()
-			accept_event()
-			return
+	if _gamepad != null and _gamepad.handle_unhandled_input(event):
+		return
 	if event.is_action_pressed("return"):
-		if Settings.active or %TutorialDisplay.active:
-			_back_logic()
-		elif ControllerManager.using_gamepad and has_node("%PaintManager") and %PaintManager.active and %PaintManager.gamepad_cursor != null and not %PaintManager.gamepad_cursor.has_focus():
-			ControllerManager.refresh_focus_scope()
-			%PaintManager.gamepad_cursor.claim()
-		elif ControllerManager.using_gamepad and not game_won and not GridNode.disabled and not GridNode.has_focus():
-			ControllerManager.refresh_focus_scope()
-			GridNode.grab_focus()
-		else:
-			_back_logic()
+		_back_logic()
 
 
 func gamepad_can_visit_child(child: Node) -> bool:
-	if (not _level_started or scaling_grid) and not game_won:
-		var n := child.name
-		if n == &"SettingsScreen" and Settings != null and Settings.active:
-			return true
-		if n == &"TutorialDisplayContainer" and has_node("%TutorialDisplay") and %TutorialDisplay.active:
-			return true
-		return false
-	return true
+	return _gamepad.can_visit_child(child) if _gamepad != null else true
 
 
 func get_active_gamepad_grid() -> Control:
-	if game_won or GridNode.disabled or Settings.active or %TutorialDisplay.active or ConfirmationScreen.active:
-		return null
-	if has_node("%PaintManager") and bool(%PaintManager.active):
-		return null
-	return GridNode
-
-
-func _is_level_nav_usable(c: Node) -> bool:
-	if c == null or not is_instance_valid(c) or not (c is Control):
-		return false
-	var ctrl := c as Control
-	if not ctrl.is_visible_in_tree():
-		return false
-	if ctrl is BaseButton and (ctrl as BaseButton).disabled:
-		return false
-	return true
+	return _gamepad.get_active_grid() if _gamepad != null else null
 
 
 func gamepad_next_focus(from: Control, side: int, is_repeat: bool) -> Control:
-	var paint_cursor: Control = %PaintManager.gamepad_cursor if has_node("%PaintManager") else null
-	if not editor_mode():
-		var left_buttons: Array[Control] = []
-		for c in [BackButton, get_node_or_null("%TutorialButton")]:
-			if _is_level_nav_usable(c):
-				left_buttons.append(c as Control)
-		var right_buttons: Array[Control] = []
-		for c in [ResetButton, Settings.PauseButton if Settings != null else null]:
-			if _is_level_nav_usable(c):
-				right_buttons.append(c as Control)
-		var hud_buttons: Array[Control] = []
-		hud_buttons.append_array(left_buttons)
-		hud_buttons.append_array(right_buttons)
-		if from == GridNode or (paint_cursor != null and from == paint_cursor):
-			if hud_buttons.is_empty():
-				return null
-			if side == SIDE_TOP or side == SIDE_LEFT:
-				return left_buttons[0] if not left_buttons.is_empty() else hud_buttons[0]
-			if side == SIDE_BOTTOM or side == SIDE_RIGHT:
-				return right_buttons[0] if not right_buttons.is_empty() else hud_buttons[hud_buttons.size() - 1]
-			return null
-		var h_idx := hud_buttons.find(from)
-		if h_idx != -1:
-			match side:
-				SIDE_LEFT:
-					if h_idx > 0:
-						return hud_buttons[h_idx - 1]
-					return from if is_repeat else hud_buttons[hud_buttons.size() - 1]
-				SIDE_RIGHT:
-					if h_idx + 1 < hud_buttons.size():
-						return hud_buttons[h_idx + 1]
-					return from if is_repeat else hud_buttons[0]
-				SIDE_BOTTOM:
-					if from == BackButton and left_buttons.size() > 1:
-						return left_buttons[1]
-					return from
-				SIDE_TOP:
-					if left_buttons.size() > 1 and from == left_buttons[1]:
-						return left_buttons[0]
-					return from
-		return null
-
-	var top_row: Array[Control] = []
-	if _is_level_nav_usable(BackButton):
-		top_row.append(BackButton as Control)
-	if BrushPicker != null and BrushPicker.is_visible_in_tree():
-		for b in BrushPicker.get_ordered_focusables():
-			if _is_level_nav_usable(b):
-				top_row.append(b)
-	for c in [ResetButton, Settings.PauseButton if Settings != null else null]:
-		if _is_level_nav_usable(c):
-			top_row.append(c as Control)
-
-	if from == GridNode or (paint_cursor != null and from == paint_cursor):
-		if side == SIDE_TOP and not top_row.is_empty():
-			var anchor: Control = BrushPicker.get_focus_target() if BrushPicker != null else null
-			return anchor if (anchor != null and top_row.has(anchor)) else top_row[0]
-		return null
-
-	var idx := top_row.find(from)
-	if idx != -1:
-		match side:
-			SIDE_LEFT:
-				if idx > 0:
-					return top_row[idx - 1]
-				return from if is_repeat else top_row[top_row.size() - 1]
-			SIDE_RIGHT:
-				if idx + 1 < top_row.size():
-					return top_row[idx + 1]
-				return from if is_repeat else top_row[0]
-			SIDE_TOP:
-				return from
-			SIDE_BOTTOM:
-				return null
-	return null
-
-
-func _tr_pad(key: String, fallback: String) -> String:
-	var t := tr(key)
-	return fallback if t == key else t
-
-
-func _build_gamepad_hints_bar() -> void:
-	if _gamepad_hints_bar != null and is_instance_valid(_gamepad_hints_bar):
-		return
-	_gamepad_hints_bar = PanelContainer.new()
-	_gamepad_hints_bar.name = "GamepadHintsBar"
-	_gamepad_hints_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_gamepad_hints_bar.focus_mode = Control.FOCUS_NONE
-	_gamepad_hints_bar.anchor_left = 0.0
-	_gamepad_hints_bar.anchor_right = 0.0
-	_gamepad_hints_bar.anchor_top = 1.0
-	_gamepad_hints_bar.anchor_bottom = 1.0
-	_gamepad_hints_bar.offset_left = 40.0
-	_gamepad_hints_bar.offset_bottom = -36.0
-	_gamepad_hints_bar.grow_horizontal = Control.GROW_DIRECTION_END
-	_gamepad_hints_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var style := StyleBoxFlat.new()
-	style.set_corner_radius_all(18)
-	style.content_margin_left = 24.0
-	style.content_margin_right = 24.0
-	style.content_margin_top = 12.0
-	style.content_margin_bottom = 12.0
-	style.set_border_width_all(3)
-	_gamepad_hints_bar.add_theme_stylebox_override(&"panel", style)
-	_gamepad_hints_hbox = HBoxContainer.new()
-	_gamepad_hints_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_gamepad_hints_hbox.add_theme_constant_override(&"separation", 24)
-	_gamepad_hints_bar.add_child(_gamepad_hints_hbox)
-	add_child(_gamepad_hints_bar)
-	_apply_gamepad_hints_bar_colors(Profile.get_option("dark_mode"))
-	_update_gamepad_hints_bar()
-
-
-func _apply_gamepad_hints_bar_colors(is_dark: bool) -> void:
-	if _gamepad_hints_bar == null or not is_instance_valid(_gamepad_hints_bar):
-		return
-	var style := _gamepad_hints_bar.get_theme_stylebox(&"panel") as StyleBoxFlat
-	if style == null:
-		return
-	if is_dark:
-		style.bg_color = Color(0.035, 0.212, 0.349, 0.85)
-		style.border_color = Color(0.671, 1.0, 0.82, 0.55)
-	else:
-		style.bg_color = Color(0.016, 0.106, 0.220, 0.82)
-		style.border_color = Color(0.671, 1.0, 0.82, 0.45)
-
-
-func _add_hint_entry(glyph_names: Array, label_text: String) -> void:
-	var item := HBoxContainer.new()
-	item.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	item.add_theme_constant_override(&"separation", 8)
-	for g_name in glyph_names:
-		var g := GamepadGlyph.new()
-		g.glyph = str(g_name)
-		g.always_shown = true
-		g.custom_minimum_size = GamepadGlyph.natural_size(str(g_name), 60.0)
-		g.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		item.add_child(g)
-	var lbl := Label.new()
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lbl.text = label_text
-	lbl.add_theme_font_override(&"font", preload("res://assets/fonts/Bold.otf"))
-	lbl.add_theme_font_size_override(&"font_size", 44)
-	lbl.add_theme_color_override(&"font_color", Color(0.851, 1.0, 0.886, 1.0))
-	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	item.add_child(lbl)
-	_gamepad_hints_hbox.add_child(item)
-
-
-func _update_gamepad_hints_bar() -> void:
-	if _gamepad_hints_bar == null or not is_instance_valid(_gamepad_hints_bar):
-		return
-	var show_bar := ControllerManager.using_gamepad and not game_won
-	_gamepad_hints_bar.visible = show_bar
-	if not show_bar:
-		return
-	for child in _gamepad_hints_hbox.get_children():
-		_gamepad_hints_hbox.remove_child(child)
-		child.queue_free()
-	var in_paint := has_node("%PaintManager") and bool(%PaintManager.active)
-	if in_paint:
-		_add_hint_entry(["a"], _tr_pad("PAD_PAINT", "Paint"))
-		_add_hint_entry(["b"], _tr_pad("PAD_ERASER", "Eraser"))
-		_add_hint_entry(["x"], _tr_pad("PAD_VISIBILITY", "Visibility"))
-		_add_hint_entry(["y"], _tr_pad("PAD_CLEAR", "Clear"))
-		_add_hint_entry(["lb", "rb"], _tr_pad("PAD_COLOR", "Color"))
-	elif editor_mode() and GridNode.brush_mode == E.BrushMode.Wall:
-		var inverted: bool = not Global.is_mobile and Profile.get_option("invert_mouse")
-		_add_hint_entry(["b" if inverted else "a"], _tr_pad("PAD_WALL_ADD", "Add wall"))
-		_add_hint_entry(["a" if inverted else "b"], _tr_pad("PAD_WALL_REMOVE", "Remove wall"))
-		_add_hint_entry(["lb"], _tr_pad("PAD_UNDO", "Undo"))
-		_add_hint_entry(["rb"], _tr_pad("PAD_REDO", "Redo"))
-	else:
-		_add_hint_entry(["lb"], _tr_pad("PAD_UNDO", "Undo"))
-		_add_hint_entry(["rb"], _tr_pad("PAD_REDO", "Redo"))
-		if not editor_mode():
-			_add_hint_entry(["r3"], _tr_pad("PAD_PREVIEW", "Preview"))
-	_place_gamepad_hints_bar()
-
-
-const GAMEPAD_HINTS_GAP := 16.0
-
-## The bar shares the bottom-left corner with the seed, the level description
-## and the tutorial panel. It rises above the description when there is one, but
-## a tutorial owns that corner outright, so there the bar stays underneath it.
-func _place_gamepad_hints_bar() -> void:
-	var floor_y := global_position.y + size.y
-	var bottom := floor_y - 36.0
-	if editor_mode():
-		bottom = floor_y - 200.0
-	else:
-		var seed_label := get_node_or_null("%Seed") as Control
-		if seed_label != null and seed_label.visible and not seed_str.is_empty():
-			bottom = floor_y - 124.0
-	var description_band := get_node_or_null("Description") as Control
-	if description_band != null and description_band.visible and not description.is_empty():
-		bottom = minf(bottom, description_band.global_position.y - GAMEPAD_HINTS_GAP)
-	var tutorial := get_node_or_null("%TutorialContainer") as Control
-	var tutorial_panel := get_node_or_null("%TutorialPanelContainer") as Control
-	if tutorial != null and tutorial.visible and tutorial_panel != null:
-		var bar_height := _gamepad_hints_bar.get_combined_minimum_size().y
-		bottom = maxf(bottom, tutorial_panel.get_global_rect().end.y + GAMEPAD_HINTS_GAP + bar_height)
-	_gamepad_hints_bar.offset_bottom = minf(bottom, floor_y - 36.0) - floor_y
-
-
-func _on_gamepad_device_changed(_using_gamepad: bool) -> void:
-	_update_gamepad_hints_bar()
-
-
-func _on_invert_mouse_changed(_on: bool) -> void:
-	_update_gamepad_hints_bar()
+	return _gamepad.next_focus(from, side, is_repeat) if _gamepad != null else null
 
 func _on_input_fallback_gui_input(event: InputEvent) -> void:
 	if Global.is_mobile and event.is_pressed() and event is InputEventMouseButton:
@@ -698,15 +427,14 @@ func setup(try_load := true) -> void:
 	AudioManager.play_sfx("start_level")
 	
 	scale_grid()
-	_update_gamepad_hints_bar()
+	_gamepad.refresh_hints()
 	
 	if not skip_anims:
 		await get_tree().create_timer(GridNode.get_grid_delay(grid.rows(), grid.cols())).timeout
 	
 	process_game = true
-	_level_started = true
-	if ControllerManager.using_gamepad:
-		ControllerManager.call_deferred(&"reset_focus_memory")
+	_gamepad.level_started = true
+	_gamepad.reset_focus_if_gamepad()
 	
 	if Global.is_mobile and (is_campaign_level() or is_extra_level()):
 		var data
@@ -777,8 +505,8 @@ func scale_grid() -> void:
 	GridNode.modulate.a = prev_a
 	GridNode.setup_cell_corners()
 	scaling_grid = false
-	if _level_started and ControllerManager.using_gamepad:
-		ControllerManager.call_deferred(&"reset_focus_memory")
+	if _gamepad != null and _gamepad.level_started:
+		_gamepad.reset_focus_if_gamepad()
 
 
 func reset_tutorial():
@@ -886,13 +614,12 @@ func reset_level() -> void:
 		Counters.mistake.set_count(0)
 	process_game = true
 	GridNode.enable()
-	if ControllerManager.using_gamepad:
-		ControllerManager.call_deferred(&"reset_focus_memory")
+	_gamepad.reset_focus_if_gamepad()
 	Settings.enable_button()
 	BackButton.disabled = false
 	%TutorialButton.disabled = false
 	%ContinueAnim.play(&"RESET")
-	_update_gamepad_hints_bar()
+	_gamepad.refresh_hints()
 	maybe_save()
 
 
@@ -902,7 +629,7 @@ func win() -> void:
 	
 	game_won = true
 	process_game = false
-	_update_gamepad_hints_bar()
+	_gamepad.refresh_hints()
 	
 
 	GridNode.remove_all_highlights()
@@ -926,13 +653,7 @@ func win() -> void:
 	await get_tree().create_timer(1.5).timeout
 	
 	ContinueAnim.play("show")
-	if ControllerManager.using_gamepad:
-		# Waiting for the animation to fade the button in: there is nothing to
-		# put a ring around until it has.
-		await get_tree().create_timer(0.4).timeout
-		if is_inside_tree() and ControllerManager.using_gamepad:
-			ControllerManager.refresh_focus_scope()
-			%ContinueButton.grab_focus()
+	_gamepad.focus_continue_after_win()
 
 func _set_brush_cursor() -> void:
 	if %PaintManager.active:
@@ -946,10 +667,8 @@ func _on_brush_picker_brushed_picked(mode : E.BrushMode) -> void:
 	GridNode.set_brush_mode(mode)
 	GridNode.remove_all_preview()
 	_set_brush_cursor()
-	_update_gamepad_hints_bar()
-	if ControllerManager.using_gamepad and not GridNode.disabled:
-		ControllerManager.refresh_focus_scope()
-		GridNode.grab_focus()
+	_gamepad.refresh_hints()
+	_gamepad.focus_grid_if_gamepad()
 
 
 func _on_grid_updated() -> void:
@@ -1411,7 +1130,6 @@ func _on_dark_mode_changed(is_dark: bool) -> void:
 	if not Global.is_mobile:
 		%TutorialPanelContainer.add_theme_stylebox_override("panel", themes.tutorial_panel)
 		$UniquenessCheck.theme = Global.get_font_theme(is_dark)
-		_apply_gamepad_hints_bar_colors(is_dark)
 	else:
 		if has_node("%FingerAnim"):
 			%FingerAnim.modulate = Global.get_color(is_dark).dark
@@ -1496,15 +1214,13 @@ func _on_brush_picker_marker_button_toggled(on):
 		GridNode.disable()
 	else:
 		GridNode.enable()
-	if ControllerManager.using_gamepad:
-		ControllerManager.call_deferred(&"reset_focus_memory")
+	_gamepad.reset_focus_if_gamepad()
 	%PaintManager.active = on
 	_set_brush_cursor()
 	%PaintManager.apply_cooldown()
-	_update_gamepad_hints_bar()
-	if not on and ControllerManager.using_gamepad and not GridNode.disabled:
-		ControllerManager.refresh_focus_scope()
-		GridNode.grab_focus()
+	_gamepad.refresh_hints()
+	if not on:
+		_gamepad.focus_grid_if_gamepad()
 
 
 func _on_brush_picker_clear_markers():

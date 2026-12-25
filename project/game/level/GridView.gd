@@ -60,173 +60,61 @@ var pending_long_touch := Vector3i(-1, -1, -1)
 var is_long_touching := false
 
 var gamepad_cursor: GamepadGridCursor = null
-var _gamepad_hints: Array[Control] = []
-var _disabled_brushes: Dictionary = {}
-var _selected_cell: RegularCell = null
-var _starting_up := false
 
 func _ready():
 	reset()
-	gamepad_cursor = GamepadGridCursor.new(self)
-	add_to_group(ControllerManager.FOCUSABLE_GROUP)
-	add_to_group(ControllerManager.OPAQUE_GROUP)
-	add_to_group(ControllerManager.FIRST_FOCUS_GROUP)
-	focus_entered.connect(_on_gamepad_focus_entered)
-	focus_exited.connect(_on_gamepad_focus_exited)
+	if gamepad_cursor == null:
+		gamepad_cursor = GamepadGridCursor.new(self)
+	gamepad_cursor.register_focus_hooks()
 
 func _enter_tree() -> void:
+	if gamepad_cursor == null:
+		gamepad_cursor = GamepadGridCursor.new(self)
+	gamepad_cursor.attach()
 	Profile.line_info_changed.connect(_on_line_info_changed)
 	Profile.cell_hint_info_changed.connect(update)
-	Profile.show_grid_preview_changed.connect(_on_show_grid_preview_changed)
-	ControllerManager.device_changed.connect(_on_gamepad_device_changed)
 
 func _exit_tree() -> void:
 	Profile.line_info_changed.disconnect(_on_line_info_changed)
 	Profile.cell_hint_info_changed.disconnect(update)
-	Profile.show_grid_preview_changed.disconnect(_on_show_grid_preview_changed)
-	if ControllerManager.device_changed.is_connected(_on_gamepad_device_changed):
-		ControllerManager.device_changed.disconnect(_on_gamepad_device_changed)
-
-
-func _on_gamepad_device_changed(_is_gamepad: bool) -> void:
-	if _starting_up:
-		_place_startup_indicator()
-
-
-func _place_startup_indicator() -> void:
-	if not ControllerManager.using_gamepad or grid_logic == null or rows <= 0 or columns <= 0:
-		clear_gamepad_selected()
-		return
-	if gamepad_cursor != null and not gamepad_cursor.on_corners():
-		var start_pos := GridModel.WaterPosition.normalized(grid_logic, 0, 0, E.Waters.Single, not editor_mode)
-		gamepad_cursor.pos = start_pos
-		set_gamepad_selected(start_pos.i, start_pos.j, start_pos.loc)
-
-
-func _on_show_grid_preview_changed(_on: bool) -> void:
-	refresh_gamepad_preview()
-
-
-func _on_gamepad_focus_entered() -> void:
 	if gamepad_cursor != null:
-		gamepad_cursor.place()
-
-
-func _on_gamepad_focus_exited() -> void:
-	if gamepad_cursor != null:
-		gamepad_cursor.unplace()
-	if Columns.get_child_count() == 0:
-		return
-	remove_all_preview()
-	remove_all_highlights()
+		gamepad_cursor.detach()
 
 
 func set_brush_enabled(mode: E.BrushMode, on: bool) -> void:
-	if on:
-		_disabled_brushes.erase(mode)
-	else:
-		_disabled_brushes[mode] = true
-
-
-func is_brush_enabled(mode: E.BrushMode) -> bool:
-	return not _disabled_brushes.has(mode)
-
-
-func set_gamepad_selected(i: int, j: int, loc: E.Waters) -> void:
-	if _selected_cell != null and is_instance_valid(_selected_cell):
-		_selected_cell.set_controller_selected(E.None)
-	_selected_cell = null
-	if i >= 0 and i < rows and j >= 0 and j < columns:
-		var cell := get_cell(i, j) as RegularCell
-		if cell != null:
-			cell.set_controller_selected(loc)
-			_selected_cell = cell
-
-
-func clear_gamepad_selected() -> void:
-	if _selected_cell != null and is_instance_valid(_selected_cell):
-		_selected_cell.set_controller_selected(E.None)
-	_selected_cell = null
+	if gamepad_cursor != null:
+		gamepad_cursor.set_brush_enabled(mode, on)
 
 
 func toggle_gamepad_preview() -> void:
-	var next: bool = not Profile.get_option("show_grid_preview")
-	Profile.set_option("show_grid_preview", next, true)
-	Profile.show_grid_preview_changed.emit(next)
-	AudioManager.play_sfx("checkbox_pressed" if next else "checkbox_unpressed")
-	refresh_gamepad_preview()
+	if gamepad_cursor != null:
+		gamepad_cursor.toggle_preview()
 
 
 func refresh_gamepad_preview() -> void:
-	if gamepad_cursor == null or not gamepad_cursor.placed or gamepad_cursor.on_corners():
-		return
-	if Columns.get_child_count() == 0:
-		return
-	if mouse_hold_status != E.MouseDragState.None or not Profile.get_option("show_grid_preview"):
-		remove_all_preview(false)
-	else:
-		_show_preview(gamepad_cursor.pos.i, gamepad_cursor.pos.j, gamepad_cursor.pos.loc)
+	if gamepad_cursor != null:
+		gamepad_cursor.refresh_preview()
 
 
-## The board fills the middle of the screen, so measuring from its centre puts
-## the hint bars around it in no direction at all. The cell cursor is where the
-## player actually is (in viewport coordinates).
 func gamepad_focus_point() -> Vector2:
-	if gamepad_cursor != null and gamepad_cursor.placed and not gamepad_cursor.on_corners():
-		var cell = get_cell(gamepad_cursor.row, gamepad_cursor.col)
-		if cell != null and is_instance_valid(cell):
-			return (cell.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, cell.size)).get_center()
-	return (get_global_transform_with_canvas() * Rect2(Vector2.ZERO, size)).get_center()
+	return gamepad_cursor.focus_point() if gamepad_cursor != null else GamepadNav.control_viewport_center(self)
 
 
-## In puzzle mode only HUD buttons are navigated via D-Pad. In editor mode,
-## expose the +/- row/column size buttons and all hint editor/visibility buttons.
 func gamepad_extra_focusables() -> Array[Control]:
-	if disabled or not editor_mode:
-		return []
-	var valid: Array[Control] = []
-	for container in [EditColumnSize, EditRowSize]:
-		if container != null and is_instance_valid(container) and container.visible:
-			for child in container.get_children():
-				if child is BaseButton and (child as BaseButton).visible and not (child as BaseButton).disabled:
-					valid.append(child as Control)
-	for bar in HintBars.values():
-		if bar == null or not is_instance_valid(bar) or not bar.visible:
-			continue
-		for node in bar.find_children("", "Hint", true, false):
-			if node is Hint and is_instance_valid(node) and node.visible and not (node as Hint).is_cell_hint:
-				var eb: Control = (node as Hint).EditorButtons
-				if eb != null and eb.visible:
-					for btn in eb.get_children():
-						if btn is BaseButton and (btn as BaseButton).visible and not (btn as BaseButton).disabled:
-							valid.append(btn as Control)
-	for row_node in Columns.get_children():
-		for cell in row_node.get_children():
-			if cell is RegularCell and cell.CellHints != null and cell.CellHints.visible:
-				var h := cell.CellHints.get_node_or_null("Hint") as Hint
-				if h != null and h.visible and h.EditorButtons != null and h.EditorButtons.visible:
-					for btn in h.EditorButtons.get_children():
-						if btn is BaseButton and (btn as BaseButton).visible and not (btn as BaseButton).disabled:
-							valid.append(btn as Control)
-	return valid
+	return gamepad_cursor.extra_focusables() if gamepad_cursor != null else []
 
 
 func gamepad_can_focus() -> bool:
 	return not disabled
 
 
-## A held direction stops at the edge; wrapping stays a fresh press from the edge.
-func gamepad_step(direction: Vector2i, is_repeat := false) -> bool:
-	if not gamepad_owns_input():
-		return false
-	gamepad_cursor.step(direction, is_repeat)
-	return true
+func gamepad_step(direction: Vector2i, is_repeat := false) -> void:
+	if gamepad_owns_input():
+		gamepad_cursor.step(direction, is_repeat)
 
 
 func gamepad_owns_input() -> bool:
-	if not ControllerManager.using_gamepad or disabled or not has_focus():
-		return false
-	return gamepad_cursor != null and gamepad_cursor.placed
+	return gamepad_cursor != null and gamepad_cursor.owns_input()
 
 func _process(_dt):
 	update_drag_preview()
@@ -263,8 +151,8 @@ func _input(event: InputEvent) -> void:
 			accept_event()
 
 func reset() -> void:
-	_gamepad_hints.clear()
-	_selected_cell = null
+	if gamepad_cursor != null:
+		gamepad_cursor.on_grid_reset()
 	for child in Columns.get_children():
 		Columns.remove_child(child)
 		child.queue_free()
@@ -300,24 +188,22 @@ func setup(grid_logic_: GridModel, fast_startup := false) -> void:
 	setup_cell_corners()
 	update()
 	if not editor_mode and not fast_startup:
-		_starting_up = true
 		disable()
-		_place_startup_indicator()
+		if gamepad_cursor != null:
+			gamepad_cursor.begin_startup()
 		await get_tree().create_timer(get_grid_delay(rows, columns)).timeout
 		if not is_instance_valid(self):
 			return
 		AnimPlayer.play("startup")
-		_starting_up = false
+		if gamepad_cursor != null:
+			gamepad_cursor.finish_startup()
 		enable()
 		if ControllerManager.using_gamepad:
 			ControllerManager.call_deferred(&"reset_focus_memory")
 	else:
-		_starting_up = false
 		SizePanel.modulate.a = 1.0
-		if gamepad_cursor != null and grid_logic != null and rows > 0 and columns > 0:
-			gamepad_cursor.pos = GridModel.WaterPosition.normalized(grid_logic, 0, 0, E.Waters.Single, not editor_mode)
-		if ControllerManager.using_gamepad:
-			ControllerManager.call_deferred(&"reset_focus_memory")
+		if gamepad_cursor != null:
+			gamepad_cursor.reset_position_after_setup()
 
 func _inner_get_hints(hints: Array[GridModel.LineHint], count_water: Callable, count_boat: Callable) -> Array[GridModel.LineHint]:
 	var ret: Array[GridModel.LineHint] = []
@@ -360,11 +246,6 @@ func setup_hints(fast_startup: bool) -> void:
 	HintBars.top.startup(editor_mode, delay + STARTUP_MAX_DELAY*2, fast_startup)
 	HintBars.bottom.startup(editor_mode, delay + STARTUP_MAX_DELAY, fast_startup)
 	HintBars.right.startup(editor_mode, delay + STARTUP_MAX_DELAY*2, fast_startup)
-	_gamepad_hints.clear()
-	for bar in HintBars.values():
-		for node in bar.find_children("", "Hint", true, false):
-			if node is Hint and not (node as Hint).is_cell_hint:
-				_gamepad_hints.append(node)
 
 
 func setup_cell_corners() -> void:
@@ -396,7 +277,8 @@ func setup_cell_corners() -> void:
 
 
 func enable() -> void:
-	_starting_up = false
+	if gamepad_cursor != null:
+		gamepad_cursor.finish_startup()
 	disabled = false
 	for i in rows:
 		for j in columns:
@@ -448,10 +330,8 @@ func set_brush_mode(mode : E.BrushMode) -> void:
 	else:
 		wall_brush_active = false
 		disable_wall_editor()
-	# The wall brush walks the corners, which is a different grid.
-	if gamepad_cursor != null and gamepad_cursor.placed:
-		gamepad_cursor.place()
-		refresh_gamepad_preview()
+	if gamepad_cursor != null:
+		gamepad_cursor.on_brush_mode_changed()
 
 
 func get_expected_waters() -> float:
@@ -756,9 +636,7 @@ func get_global_position_by_index(index : Array) -> Vector2:
 
 
 func update_drag_preview() -> void:
-	var endpoint := get_global_mouse_position()
-	if ControllerManager.using_gamepad and gamepad_cursor != null and gamepad_cursor.placed and gamepad_cursor.on_corners():
-		endpoint = get_global_position_by_index([gamepad_cursor.corner_row, gamepad_cursor.corner_col])
+	var endpoint := gamepad_cursor.drag_endpoint(get_global_mouse_position()) if gamepad_cursor != null else get_global_mouse_position()
 	if previous_wall_index and mouse_hold_status == E.MouseDragState.Wall:
 		DragPreview.default_color = PREVIEW_DRAG_COLORS.adding
 		DragPreview.points = [get_global_position_by_index(previous_wall_index), endpoint]
@@ -1167,7 +1045,8 @@ func cell_remove_in_editor(i: int, j: int, which: E.Waters) -> void:
 
 func _show_preview(i: int, j: int, which: E.Waters) -> void:
 	if ControllerManager.using_gamepad and not editor_mode:
-		if (brush_mode == E.BrushMode.Boat or brush_mode == E.BrushMode.NoBoat) and is_brush_enabled(E.BrushMode.Boat):
+		var boat_enabled := gamepad_cursor == null or gamepad_cursor.is_brush_enabled(E.BrushMode.Boat)
+		if (brush_mode == E.BrushMode.Boat or brush_mode == E.BrushMode.NoBoat) and boat_enabled:
 			show_boat_preview(i, j)
 		else:
 			show_preview(i, j, which)

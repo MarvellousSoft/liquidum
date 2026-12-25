@@ -49,11 +49,6 @@ var alt_text := ""
 var grid
 
 func _ready():
-	if not is_cell_hint:
-		add_to_group(ControllerManager.FOCUSABLE_GROUP)
-	# Nothing draws a ring around a plain Control, so it lights itself up.
-	focus_entered.connect(_on_gamepad_focus_changed)
-	focus_exited.connect(_on_gamepad_focus_changed)
 	Profile.dark_mode_toggled.connect(update_dark_mode)
 	Profile.bigger_hints_changed.connect(update_bigger_hint)
 	Profile.hide_unknown_changed.connect(hide_unknown_changed)
@@ -147,10 +142,6 @@ func set_alt_text(new_text : String) -> void:
 	else:
 		ToggleVisibility.show()
 	update_label()
-
-
-func _on_gamepad_focus_changed() -> void:
-	set_highlight(has_focus())
 
 
 func set_highlight(value: bool) -> void:
@@ -268,24 +259,8 @@ func _on_gui_input(event):
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			toggle_fade()
-		elif can_fill_line():
+		elif hint_value != -1 and alt_text == "":
 			left_clicked.emit()
-		return
-	if event is InputEventJoypadButton and event.pressed:
-		_on_gamepad_button(event.button_index)
-
-
-func _on_gamepad_button(button: int) -> void:
-	if button == GamepadGridCursor.SECONDARY_BUTTON or button == GamepadGridCursor.ALT_PRIMARY_BUTTON:
-		toggle_fade()
-		accept_event()
-	elif button == GamepadGridCursor.PRIMARY_BUTTON and can_fill_line():
-		left_clicked.emit()
-		accept_event()
-
-
-func can_fill_line() -> bool:
-	return hint_value != -1 and alt_text == ""
 
 
 func _on_alt_text_edit():

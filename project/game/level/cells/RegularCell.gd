@@ -142,96 +142,7 @@ var levels = {
 	E.Waters.BottomRight: 0.0,
 }
 
-class ControllerSelect extends Control:
-	var shape: int = E.None
-	var fill_color := Color(0.14, 0.56, 0.84, 0.26)
-	var stroke_color := Color(0.055, 0.36, 0.62, 0.92)
-
-	func set_shape(which: int) -> void:
-		if shape == which and visible == (which != E.None):
-			return
-		shape = which
-		visible = (which != E.None)
-		queue_redraw()
-
-	const CORNER_RADIUS := 44.0
-	const CORNER_LEG := 132.0
-	const STROKE_WIDTH := 22.0
-
-	func _draw() -> void:
-		if shape == E.None:
-			return
-		var pts := _shape_points(shape)
-		if pts.is_empty():
-			return
-		draw_colored_polygon(_round_polygon(pts, CORNER_RADIUS), fill_color)
-		var n := pts.size()
-		for i in n:
-			draw_polyline(_corner_bracket(pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n]), stroke_color, STROKE_WIDTH, true)
-
-	func _shape_points(which: int) -> PackedVector2Array:
-		if which == E.Waters.Single:
-			return PackedVector2Array([Vector2(24.0, 24.0), Vector2(476.0, 24.0), Vector2(476.0, 476.0), Vector2(24.0, 476.0)])
-		return _triangle_points(which)
-
-	## Only each corner is stroked, with a short leg running down the two edges
-	## that meet there, so every shape reads from its corners alone. The short
-	## diagonal of a half cell clamps the leg so the legs never meet.
-	func _corner_bracket(prev: Vector2, curr: Vector2, next: Vector2) -> PackedVector2Array:
-		var to_prev := (prev - curr).normalized()
-		var to_next := (next - curr).normalized()
-		var to_prev_len := curr.distance_to(prev)
-		var to_next_len := curr.distance_to(next)
-		var radius := minf(CORNER_RADIUS, minf(to_prev_len, to_next_len) * 0.3)
-		var prev_leg := maxf(minf(CORNER_LEG, to_prev_len * 0.4), radius)
-		var next_leg := maxf(minf(CORNER_LEG, to_next_len * 0.4), radius)
-		var out := PackedVector2Array([curr + to_prev * prev_leg])
-		var start := curr + to_prev * radius
-		var end := curr + to_next * radius
-		var steps := 8
-		for s in steps + 1:
-			var t := float(s) / float(steps)
-			var u := 1.0 - t
-			out.append(u * u * start + 2.0 * u * t * curr + t * t * end)
-		out.append(curr + to_next * next_leg)
-		return out
-
-	func _triangle_points(which: int) -> PackedVector2Array:
-		var m := 28.0
-		var h := 500.0 - m
-		var diag_in := 36.0
-		match which:
-			E.Waters.TopLeft:
-				return PackedVector2Array([Vector2(m, m), Vector2(h - diag_in, m), Vector2(m, h - diag_in)])
-			E.Waters.TopRight:
-				return PackedVector2Array([Vector2(m + diag_in, m), Vector2(h, m), Vector2(h, h - diag_in)])
-			E.Waters.BottomRight:
-				return PackedVector2Array([Vector2(h, m + diag_in), Vector2(h, h), Vector2(m + diag_in, h)])
-			E.Waters.BottomLeft:
-				return PackedVector2Array([Vector2(m, m + diag_in), Vector2(h - diag_in, h), Vector2(m, h)])
-		return PackedVector2Array()
-
-	func _round_polygon(pts: PackedVector2Array, radius: float) -> PackedVector2Array:
-		var out := PackedVector2Array()
-		var n := pts.size()
-		for i in n:
-			var prev := pts[(i + n - 1) % n]
-			var curr := pts[i]
-			var next := pts[(i + 1) % n]
-			var v1 := (prev - curr).normalized()
-			var v2 := (next - curr).normalized()
-			var r := minf(radius, minf(curr.distance_to(prev), curr.distance_to(next)) * 0.4)
-			var p1 := curr + v1 * r
-			var p2 := curr + v2 * r
-			var steps := 6
-			for s in steps + 1:
-				var t := float(s) / float(steps)
-				var u := 1.0 - t
-				out.append(u * u * p1 + 2.0 * u * t * curr + t * t * p2)
-		return out
-
-
-var _controller_select: ControllerSelect = null
+var _controller_select: GamepadCellHighlight = null
 
 
 func _ready():
@@ -239,11 +150,7 @@ func _ready():
 	Profile.thick_walls_mode_toggled.connect(update_thick_walls)
 	Profile.palette_changed.connect(update_nowater)
 	Highlight.modulate.a = 0.0
-	_controller_select = ControllerSelect.new()
-	_controller_select.name = "ControllerSelect"
-	_controller_select.size = Vector2(500.0, 500.0)
-	_controller_select.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_controller_select.visible = false
+	_controller_select = GamepadCellHighlight.new()
 	add_child(_controller_select)
 	move_child(_controller_select, $Blocks.get_index() + 1)
 	for water in Waters.values():
@@ -309,13 +216,7 @@ func update_dark_mode(is_dark : bool) -> void:
 	for content in NoContent.values():
 		content.boat.self_modulate = colors.dark
 	if _controller_select != null:
-		if is_dark:
-			_controller_select.fill_color = Color(0.24, 0.76, 0.92, 0.24)
-			_controller_select.stroke_color = Color(0.48, 0.92, 1.0, 0.92)
-		else:
-			_controller_select.fill_color = Color(0.14, 0.56, 0.84, 0.26)
-			_controller_select.stroke_color = Color(0.055, 0.36, 0.62, 0.92)
-		_controller_select.queue_redraw()
+		_controller_select.update_dark_mode(is_dark)
 
 
 func update_thick_walls(is_thick : bool) -> void:

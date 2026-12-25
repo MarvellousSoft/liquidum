@@ -41,8 +41,10 @@ const ICONS = {
 
 var cam_target_zoom = NORMAL_ZOOM.desktop
 var cur_state = STATES.MAIN_MENU
+var _gamepad_nav: MainMenuGamepadNav = null
 
 func _ready():
+	_gamepad_nav = MainMenuGamepadNav.new(self)
 	%NewIndicator.hide()
 	Global.dev_mode_toggled.connect(_dev_mode_toggled)
 	Profile.dark_mode_toggled.connect(_on_dark_mode_changed)
@@ -98,206 +100,18 @@ func _process(dt):
 		Global.alpha_fade_node(dt, %BackExtra, not %ExtraLevelHub.level_focused, 4.0, true)
 
 func _unhandled_input(event):
-	if event is InputEventJoypadButton and event.pressed:
-		if (event as InputEventJoypadButton).button_index == JOY_BUTTON_START and not ConfirmationScreen.active and not Settings.is_disabled:
-			Settings.toggle_pause()
-			accept_event()
-			return
+	if _gamepad_nav != null and _gamepad_nav.handle_unhandled_input(event):
+		return
 	if event.is_action_pressed(&"return"):
 		_back_logic()
 
 
-func _is_hub_transitioning(hub) -> bool:
-	if hub == null or not hub.level_focused:
-		return false
-	var sec = hub.get_focused_section()
-	if sec == null or not sec.focused:
-		return true
-	return sec.Levels.modulate.a <= 0.01
-
-
 func gamepad_can_visit_child(child: Node) -> bool:
-	var n := child.name
-	if n == &"Camera2D":
-		return true
-	if n == &"SettingsScreen":
-		if Settings.active:
-			return true
-		if cur_state == STATES.LEVEL_HUB and _is_hub_transitioning(LevelHub):
-			return false
-		if cur_state == STATES.EXTRA_LEVEL_HUB and has_node("%ExtraLevelHub") and _is_hub_transitioning(%ExtraLevelHub):
-			return false
-		return true
-	match cur_state:
-		STATES.MAIN_MENU:
-			return n in [&"MainButtonsContainer", &"InfoVBox", &"ProfileButton", &"PlayerDisplayButton", &"RecurringEvents"]
-		STATES.LEVEL_HUB:
-			if LevelHub.level_focused:
-				return n == &"LevelHub"
-			return n in [&"LevelHub", &"BackButton"]
-		STATES.EXTRA_LEVEL_HUB:
-			if has_node("%ExtraLevelHub") and %ExtraLevelHub.level_focused:
-				return n == &"ExtraLevelHub"
-			return n in [&"ExtraLevelHub", &"BackExtra"]
-	return true
-
-
-func _is_nav_usable(c: Node) -> bool:
-	if c == null or not is_instance_valid(c) or not (c is Control):
-		return false
-	var ctrl := c as Control
-	if not ctrl.is_visible_in_tree():
-		return false
-	if ctrl is BaseButton and (ctrl as BaseButton).disabled:
-		return false
-	return true
-
-
-func _append_usable(list: Array[Control], node: Node) -> void:
-	if _is_nav_usable(node):
-		list.append(node as Control)
-
-
-func _collect_buttons_recursive(node: Node, out: Array[Control]) -> void:
-	if node == null or not is_instance_valid(node):
-		return
-	if node is Control and not (node as Control).visible:
-		return
-	if node is BaseButton:
-		_append_usable(out, node)
-		return
-	for child in node.get_children():
-		_collect_buttons_recursive(child, out)
-
-
-func _center_y(c: Control) -> float:
-	return (c.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, c.size)).get_center().y
-
-
-func _pick_closest_y(list: Array[Control], ref: Control) -> Control:
-	if list.is_empty():
-		return null
-	var target_y := _center_y(ref)
-	var best := list[0]
-	var best_dist := absf(_center_y(best) - target_y)
-	for i in range(1, list.size()):
-		var dist := absf(_center_y(list[i]) - target_y)
-		if dist < best_dist:
-			best_dist = dist
-			best = list[i]
-	return best
+	return _gamepad_nav.can_visit_child(child) if _gamepad_nav != null else true
 
 
 func gamepad_next_focus(from: Control, side: int, is_repeat: bool) -> Control:
-	if cur_state != STATES.MAIN_MENU:
-		return null
-	var center: Array[Control] = []
-	for path in [
-		"MainButtonsContainer/VBoxContainer/Play",
-		"MainButtonsContainer/VBoxContainer/ExtraLevelsButton",
-		"MainButtonsContainer/VBoxContainer/RandomButton",
-		"MainButtonsContainer/VBoxContainer/EditorButton",
-		"MainButtonsContainer/VBoxContainer/Workshop",
-		"MainButtonsContainer/VBoxContainer/ExitButton",
-	]:
-		_append_usable(center, get_node_or_null(path))
-
-	var top: Array[Control] = []
-	var profile_btn := get_node_or_null("%ProfileButton")
-	var player_btn := get_node_or_null("%PlayerDisplayButton/Button")
-	var pause_btn: Control = Settings.PauseButton if Settings != null else null
-	_append_usable(top, profile_btn)
-	_append_usable(top, player_btn)
-	_append_usable(top, pause_btn)
-
-	var left: Array[Control] = []
-	var weekly := get_node_or_null("%WeeklyButton")
-	var daily := get_node_or_null("%DailyButton")
-	if weekly != null:
-		_collect_buttons_recursive(weekly, left)
-	if daily != null:
-		_collect_buttons_recursive(daily, left)
-
-	var right: Array[Control] = []
-	_collect_buttons_recursive(get_node_or_null("InfoVBox"), right)
-
-	var idx := center.find(from)
-	if idx != -1:
-		match side:
-			SIDE_TOP:
-				if idx > 0:
-					return center[idx - 1]
-				if player_btn != null and top.has(player_btn):
-					return player_btn as Control
-				return top[0] if not top.is_empty() else from
-			SIDE_BOTTOM:
-				if idx + 1 < center.size():
-					return center[idx + 1]
-				return from if is_repeat else center[0]
-			SIDE_RIGHT:
-				var r := _pick_closest_y(right, from)
-				return r if r != null else from
-			SIDE_LEFT:
-				var l := _pick_closest_y(left, from)
-				return l if l != null else from
-
-	idx = top.find(from)
-	if idx != -1:
-		match side:
-			SIDE_LEFT:
-				if idx > 0:
-					return top[idx - 1]
-				return from if is_repeat else top[top.size() - 1]
-			SIDE_RIGHT:
-				if idx + 1 < top.size():
-					return top[idx + 1]
-				return from if is_repeat else top[0]
-			SIDE_BOTTOM:
-				if from == pause_btn and not right.is_empty():
-					return right[0]
-				return center[0] if not center.is_empty() else from
-			SIDE_TOP:
-				return from
-
-	idx = left.find(from)
-	if idx != -1:
-		match side:
-			SIDE_TOP:
-				if idx > 0:
-					return left[idx - 1]
-				if profile_btn != null and top.has(profile_btn):
-					return profile_btn as Control
-				return from
-			SIDE_BOTTOM:
-				if idx + 1 < left.size():
-					return left[idx + 1]
-				return from if is_repeat else left[0]
-			SIDE_RIGHT:
-				var c := _pick_closest_y(center, from)
-				return c if c != null else from
-			SIDE_LEFT:
-				return from
-
-	idx = right.find(from)
-	if idx != -1:
-		match side:
-			SIDE_TOP:
-				if idx > 0:
-					return right[idx - 1]
-				if pause_btn != null and top.has(pause_btn):
-					return pause_btn
-				return from
-			SIDE_BOTTOM:
-				if idx + 1 < right.size():
-					return right[idx + 1]
-				return from if is_repeat else right[0]
-			SIDE_LEFT:
-				var c := _pick_closest_y(center, from)
-				return c if c != null else from
-			SIDE_RIGHT:
-				return from
-
-	return null
+	return _gamepad_nav.next_focus(from, side, is_repeat) if _gamepad_nav != null else null
 
 
 func _enter_tree() -> void:

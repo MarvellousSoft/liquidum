@@ -46,8 +46,6 @@ func setup(grid, hints : Array, editor_mode : bool, swap_water_boat := false) ->
 		var water_hint = create_hint(grid, container, editor_mode, false, hints[i].water_count, hints[i].water_count_type, hints[i].water_alt_text)
 		boat_hint.mouse_entered.connect(_on_hint_mouse_entered.bind(i))
 		water_hint.mouse_entered.connect(_on_hint_mouse_entered.bind(i))
-		boat_hint.focus_entered.connect(_on_hint_mouse_entered.bind(i))
-		water_hint.focus_entered.connect(_on_hint_mouse_entered.bind(i))
 		water_hint.alt_text_changed.connect(func(new_text: String):
 			hints[i].water_alt_text = new_text)
 		boat_hint.alt_text_changed.connect(func(new_text: String):

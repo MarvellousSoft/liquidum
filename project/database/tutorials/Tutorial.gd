@@ -21,9 +21,7 @@ func _ready() -> void:
 	_mouse_node = get_node(spec[0]) as Control
 	var glyph_name: String = spec[1]
 	var glyph_size: float = spec[2]
-	_glyph_node = GamepadGlyph.new()
-	_glyph_node.glyph = glyph_name
-	_glyph_node.custom_minimum_size = GamepadGlyph.natural_size(glyph_name, glyph_size)
+	_glyph_node = GamepadGlyph.create_inline(glyph_name, glyph_size)
 	_glyph_node.size = _glyph_node.custom_minimum_size
 	_glyph_node.position = _mouse_node.position
 	_glyph_node.visible = false
@@ -32,6 +30,13 @@ func _ready() -> void:
 	ControllerManager.device_changed.connect(_sync_icon)
 	ControllerManager.glyphs_changed.connect(_sync_icon)
 	_sync_icon()
+
+
+func _exit_tree() -> void:
+	if ControllerManager.device_changed.is_connected(_sync_icon):
+		ControllerManager.device_changed.disconnect(_sync_icon)
+	if ControllerManager.glyphs_changed.is_connected(_sync_icon):
+		ControllerManager.glyphs_changed.disconnect(_sync_icon)
 
 
 func _sync_icon(_unused: Variant = null) -> void:

@@ -24,17 +24,11 @@ func _ready():
 	add_to_group(ControllerManager.MODAL_GROUP)
 	if not Global.is_mobile and has_node("VBox/HBoxContainer"):
 		var hbox := $VBox/HBoxContainer as HBoxContainer
-		_dpad_left = GamepadGlyph.new()
-		_dpad_left.glyph = "dpad_left"
-		_dpad_left.custom_minimum_size = Vector2(110.0, 110.0)
-		_dpad_left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_dpad_left = GamepadGlyph.create_inline("dpad_left", 110.0)
 		hbox.add_child(_dpad_left)
 		hbox.move_child(_dpad_left, %Back.get_index() + 1)
 
-		_dpad_right = GamepadGlyph.new()
-		_dpad_right.glyph = "dpad_right"
-		_dpad_right.custom_minimum_size = Vector2(110.0, 110.0)
-		_dpad_right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_dpad_right = GamepadGlyph.create_inline("dpad_right", 110.0)
 		hbox.add_child(_dpad_right)
 		hbox.move_child(_dpad_right, %Forward.get_index())
 		ControllerManager.device_changed.connect(_on_device_changed)

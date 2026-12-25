@@ -1,7 +1,5 @@
 extends CanvasLayer
 
-signal gamepad_eraser_toggle()
-
 const COOLDOWN = 0.15
 const THRESHOLDS = {
 	"desktop": {
@@ -13,8 +11,6 @@ const THRESHOLDS = {
 		"bottom": 1150,
 	}
 }
-const GAMEPAD_CURSOR := preload("res://game/level/GamepadPaintCursor.gd")
-const GAMEPAD_DRAW_BUTTON := JOY_BUTTON_A
 
 var default_color = Color(1.0,0.416,0.416)
 var default_width = 15
@@ -24,46 +20,30 @@ var active := false:
 		if active == value:
 			return
 		active = value
-		_hand_pencil_to_gamepad()
+		if gamepad_cursor != null:
+			gamepad_cursor.sync_availability()
 var eraser_mode := false
 var erasing := false
 var cooldown := 0.0
-var gamepad_cursor: Control = null
-var _gamepad_drawing := false
-var _gamepad_erasing := false
+var gamepad_cursor: GamepadPaintCursor = null
 
 func _ready() -> void:
 	Global.starting_quit.connect(hide)
-	gamepad_cursor = GAMEPAD_CURSOR.new()
-	gamepad_cursor.name = "GamepadCursor"
+	gamepad_cursor = GamepadPaintCursor.new(self)
 	add_child(gamepad_cursor)
-	gamepad_cursor.place_at(_draw_bounds().get_center())
-
-
-## The scan is asked for rather than waited on: by the next one the ring has
-## settled on a button and is then left alone.
-func _hand_pencil_to_gamepad() -> void:
-	if gamepad_cursor == null or not ControllerManager.using_gamepad:
-		return
-	gamepad_cursor.enabled = active and %Lines.visible and not Global.is_mobile
-	ControllerManager.refresh_focus_scope()
-	if active:
-		gamepad_cursor.claim()
+	gamepad_cursor.place_at(get_draw_bounds().get_center())
 
 
 func _process(dt):
 	if cooldown > 0.0:
 		cooldown = max(cooldown - dt, 0.0)
-	_move_gamepad_cursor(dt)
+	if gamepad_cursor != null:
+		gamepad_cursor.update_movement(dt)
 
 func _input(event):
 	if not active or cooldown > 0.0 or not %Lines.visible:
 		return
-	#For debugging
-#	if event is InputEventKey and event.pressed and event.keycode == KEY_5:
-#		set_eraser_mode(not eraser_mode)
-	if _gamepad_has_the_pencil():
-		_gamepad_input(event)
+	if gamepad_cursor != null and gamepad_cursor.handle_input(event):
 		return
 	if not eraser_mode:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -83,8 +63,8 @@ func _input(event):
 
 func apply_cooldown():
 	erasing = false
-	_gamepad_drawing = false
-	_gamepad_erasing = false
+	if gamepad_cursor != null:
+		gamepad_cursor.reset_stroke_flags()
 	_stop_line()
 	cooldown += COOLDOWN
 
@@ -103,7 +83,8 @@ func set_eraser_mode(value : bool):
 
 func set_visibility(status : bool):
 	%Lines.visible = status
-	_hand_pencil_to_gamepad()
+	if gamepad_cursor != null:
+		gamepad_cursor.sync_availability()
 
 
 func clear():
@@ -129,8 +110,12 @@ func export():
 	return data
 
 
+func is_gamepad_usable() -> bool:
+	return active and %Lines.visible and not Global.is_mobile
+
+
 ## The same band the line functions below enforce.
-func _draw_bounds() -> Rect2:
+func get_draw_bounds() -> Rect2:
 	var threshold = THRESHOLDS.desktop if not Global.is_mobile else THRESHOLDS.mobile
 	var width: float = get_viewport().get_visible_rect().size.x
 	var top: float = threshold.top
@@ -138,83 +123,28 @@ func _draw_bounds() -> Rect2:
 	return Rect2(0, top, width, bottom - top)
 
 
-func _gamepad_has_the_pencil() -> bool:
-	return ControllerManager.using_gamepad and gamepad_cursor != null \
-			and gamepad_cursor.has_focus()
+func to_lines_local(pos: Vector2) -> Vector2:
+	return %Lines.to_local(pos)
 
 
-func _move_gamepad_cursor(dt: float) -> void:
-	if gamepad_cursor == null:
-		return
-	var usable: bool = active and %Lines.visible and not Global.is_mobile
-	gamepad_cursor.enabled = usable and ControllerManager.using_gamepad
-	gamepad_cursor.color = default_color
-	if not gamepad_cursor.enabled:
-		_stop_gamepad_stroke()
-		return
-	var stick := ControllerManager.read_stick()
-	# Reaching for the stick means coming back from the toolbar.
-	if stick != Vector2.ZERO:
-		gamepad_cursor.claim()
-	if not gamepad_cursor.has_focus():
-		_stop_gamepad_stroke()
-		return
-	if stick == Vector2.ZERO:
-		return
-	gamepad_cursor.move(stick, dt, _draw_bounds())
-	# A stick sends no motion events, so the stroke grows from here instead.
-	if _gamepad_erasing:
-		_try_to_erase(%Lines.to_local(gamepad_cursor.last_tip()), %Lines.to_local(gamepad_cursor.tip()))
-	elif _gamepad_drawing:
-		_increase_line()
+func begin_stroke() -> void:
+	_start_new_line()
 
 
-func _gamepad_input(event: InputEvent) -> void:
-	if event is InputEventJoypadMotion:
-		var motion := event as InputEventJoypadMotion
-		if motion.axis == JOY_AXIS_LEFT_X or motion.axis == JOY_AXIS_LEFT_Y:
-			get_viewport().set_input_as_handled()
-		return
-	if not (event is InputEventJoypadButton):
-		return
-	var button := (event as InputEventJoypadButton).button_index
-	if button == JOY_BUTTON_B:
-		if event.pressed:
-			_gamepad_erasing = true
-			_gamepad_drawing = false
-			_stop_line()
-			erasing = true
-			var tip_local: Vector2 = %Lines.to_local(gamepad_cursor.tip())
-			_try_to_erase(tip_local - Vector2(2.0, 2.0), tip_local + Vector2(2.0, 2.0))
-		else:
-			_gamepad_erasing = false
-			erasing = false
-		get_viewport().set_input_as_handled()
-		return
-	if button != GAMEPAD_DRAW_BUTTON:
-		return
-	if event.pressed:
-		_gamepad_drawing = true
-		_gamepad_erasing = false
-		erasing = false
-		_start_new_line()
-	else:
-		_gamepad_drawing = false
-		_stop_line()
-	get_viewport().set_input_as_handled()
+func continue_stroke() -> void:
+	_increase_line()
 
 
-func _stop_gamepad_stroke() -> void:
-	if not _gamepad_drawing and not _gamepad_erasing:
-		return
-	_gamepad_drawing = false
-	_gamepad_erasing = false
-	erasing = false
+func end_stroke() -> void:
 	_stop_line()
 
 
+func erase_segment(from: Vector2, to: Vector2) -> void:
+	_try_to_erase(from, to)
+
+
 func _paint_position() -> Vector2:
-	if _gamepad_drawing or _gamepad_erasing:
+	if gamepad_cursor != null and gamepad_cursor.is_stroking():
 		return %Lines.to_local(gamepad_cursor.tip())
 	return %Lines.get_local_mouse_position()
 

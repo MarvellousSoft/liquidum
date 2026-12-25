@@ -23,10 +23,13 @@ var active := true:
 		active = value
 		_sync_visibility()
 
-enum PinMode { NONE, BELOW, TOP_RIGHT }
+enum PinMode { NONE, BELOW, BELOW_LEFT, BELOW_RIGHT }
+
+const PIN_VERTICAL_GAP := 6.0
 
 var _pin_mode: PinMode = PinMode.NONE
 var _base_height: float = 0.0
+var _pair_half_gap: float = 6.0
 
 
 static func size_for_texture(tex: Texture2D, height: float) -> Vector2:
@@ -46,26 +49,58 @@ static func natural_size(which: String, height: float) -> Vector2:
 	return size_for_texture(ControllerManager.get_glyph_texture(which), height)
 
 
-## Hangs a glyph off a button's top-right corner, outside it so that it never
-## covers the label.
-static func pin_to(button: Control, which: String, height := 90.0) -> GamepadGlyph:
+## Inline glyph sized via custom_minimum_size for BoxContainer layouts.
+static func create_inline(which: String, height: float, always_shown_ := false) -> GamepadGlyph:
 	var node := GamepadGlyph.new()
 	node.glyph = which
+	node.always_shown = always_shown_
 	node._base_height = height
-	node._pin_mode = PinMode.TOP_RIGHT
-	node.anchor_left = 1.0
-	node.anchor_right = 1.0
-	node._apply_layout_size(ControllerManager.get_glyph_texture(which))
-	button.add_child(node)
+	node.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	node.custom_minimum_size = natural_size(which, height)
 	return node
 
 
-## Sits a glyph under a button, for one whose sides are taken.
-static func pin_below(button: Control, which: String, height := 90.0) -> GamepadGlyph:
+## Free-positioned glyph sized via Control.size (e.g., beside a TabBar).
+static func create_floating(which: String, height: float) -> GamepadGlyph:
 	var node := GamepadGlyph.new()
 	node.glyph = which
 	node._base_height = height
-	node._pin_mode = PinMode.BELOW
+	node.size = natural_size(which, height)
+	return node
+
+
+## Sits a glyph centered under a button, for one whose sides are taken.
+static func pin_below(button: Control, which: String, height := 90.0) -> GamepadGlyph:
+	return _attach_pinned(button, which, height, PinMode.BELOW, 0.0)
+
+
+## Sits two glyphs side by side centered underneath a button.
+static func pin_pair_below(
+	button: Control,
+	left_which: String,
+	right_which: String,
+	height := 72.0,
+	gap := 12.0
+) -> Array[GamepadGlyph]:
+	var half_gap := gap * 0.5
+	return [
+		_attach_pinned(button, left_which, height, PinMode.BELOW_LEFT, half_gap),
+		_attach_pinned(button, right_which, height, PinMode.BELOW_RIGHT, half_gap),
+	]
+
+
+static func _attach_pinned(
+	button: Control,
+	which: String,
+	height: float,
+	mode: PinMode,
+	half_gap: float
+) -> GamepadGlyph:
+	var node := GamepadGlyph.new()
+	node.glyph = which
+	node._base_height = height
+	node._pin_mode = mode
+	node._pair_half_gap = half_gap
 	node.anchor_left = 0.5
 	node.anchor_right = 0.5
 	node.anchor_top = 1.0
@@ -95,15 +130,20 @@ func _apply_layout_size(tex: Texture2D) -> void:
 	var wanted := size_for_texture(tex, _base_height)
 	match _pin_mode:
 		PinMode.BELOW:
-			offset_left = -wanted.x / 2.0
-			offset_right = wanted.x / 2.0
-			offset_top = 6.0
-			offset_bottom = 6.0 + wanted.y
-		PinMode.TOP_RIGHT:
-			offset_left = -wanted.x * 0.15
-			offset_right = wanted.x * 0.85
-			offset_top = -wanted.y * 0.5
-			offset_bottom = wanted.y * 0.5
+			offset_left = -wanted.x * 0.5
+			offset_right = wanted.x * 0.5
+			offset_top = PIN_VERTICAL_GAP
+			offset_bottom = PIN_VERTICAL_GAP + wanted.y
+		PinMode.BELOW_LEFT:
+			offset_left = -wanted.x - _pair_half_gap
+			offset_right = -_pair_half_gap
+			offset_top = PIN_VERTICAL_GAP
+			offset_bottom = PIN_VERTICAL_GAP + wanted.y
+		PinMode.BELOW_RIGHT:
+			offset_left = _pair_half_gap
+			offset_right = _pair_half_gap + wanted.x
+			offset_top = PIN_VERTICAL_GAP
+			offset_bottom = PIN_VERTICAL_GAP + wanted.y
 		_:
 			if custom_minimum_size.y > 0.0:
 				custom_minimum_size = wanted
