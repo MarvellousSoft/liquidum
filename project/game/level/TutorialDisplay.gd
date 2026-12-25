@@ -76,8 +76,8 @@ func _process(dt):
 	Global.alpha_fade_node(dt, self, active, FADE_SPEED, true)
 
 
-func _input(event: InputEvent) -> void:
-	if not active:
+func _unhandled_input(event: InputEvent) -> void:
+	if not active or ConfirmationScreen.active or TransitionManager.active:
 		return
 	if event.is_action_pressed(&"return"):
 		_on_close_button_pressed()

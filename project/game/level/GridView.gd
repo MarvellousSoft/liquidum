@@ -134,14 +134,16 @@ func _input(event: InputEvent) -> void:
 			if Global.is_mobile:
 				# Remove highlight
 				highlight_grid(-1, -1)
-	elif not disabled and grid_logic and event.is_action_pressed(&"undo"):
-		grid_logic.undo()
-		update()
-		refresh_gamepad_preview()
-	elif not disabled and grid_logic and event.is_action_pressed(&"redo"):
-		grid_logic.redo()
-		update()
-		refresh_gamepad_preview()
+	elif not disabled and grid_logic and not ControllerManager.has_blocking_modal() \
+			and not (event is InputEventJoypadButton and not ControllerManager.using_gamepad):
+		if event.is_action_pressed(&"undo"):
+			grid_logic.undo()
+			update()
+			refresh_gamepad_preview()
+		elif event.is_action_pressed(&"redo"):
+			grid_logic.redo()
+			update()
+			refresh_gamepad_preview()
 	if not disabled and current_brush_override == 0 and last_cell_entered != null and event is InputEventKey and event.is_pressed() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		var cell = last_cell_entered
 		var key := (event as InputEventKey).keycode

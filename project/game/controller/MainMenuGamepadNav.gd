@@ -20,16 +20,6 @@ func _init(menu: Control) -> void:
 	_menu = menu
 
 
-func handle_unhandled_input(event: InputEvent) -> bool:
-	if event is InputEventJoypadButton and event.pressed:
-		if (event as InputEventJoypadButton).button_index == JOY_BUTTON_START \
-				and not ConfirmationScreen.active and not _menu.Settings.is_disabled:
-			_menu.Settings.toggle_pause()
-			_menu.accept_event()
-			return true
-	return false
-
-
 func can_visit_child(child: Node) -> bool:
 	var n := child.name
 	if n == &"Camera2D":

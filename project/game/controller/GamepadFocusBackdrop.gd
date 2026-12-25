@@ -84,6 +84,12 @@ func restore_all_styles() -> void:
 		restore_hover_style(c)
 
 
+func prune_unseen(seen: Dictionary) -> void:
+	for c in _borrowed_styles.keys():
+		if not is_instance_valid(c) or not seen.has(c):
+			restore_hover_style(c)
+
+
 func detach() -> void:
 	if _backdrop != null and is_instance_valid(_backdrop):
 		_backdrop.hide()

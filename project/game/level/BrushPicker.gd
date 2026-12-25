@@ -91,7 +91,7 @@ func get_focus_target() -> Control:
 
 
 func _unhandled_input(event):
-	if not active:
+	if not active or not visible or ControllerManager.has_blocking_modal():
 		return
 	if _gamepad != null and _gamepad.handle_marker_input(event):
 		return
@@ -228,7 +228,7 @@ func pick_next_marker_color():
 
 func pick_previous_marker_color():
 	return_marker_buttons_state()
-	marker_color_idx = (marker_color_idx - 1)%MARKER_COLORS.size()
+	marker_color_idx = posmod(marker_color_idx - 1, MARKER_COLORS.size())
 	var color = MARKER_COLORS[marker_color_idx]
 	%MarkerColor.modulate = color
 	change_marker_color.emit(color)

@@ -120,7 +120,8 @@ func update_movement(dt: float) -> void:
 		_paint.continue_stroke()
 
 
-## Returns true while the gamepad owns the pencil, so mouse painting is skipped.
+## Returns true when the gamepad consumed/handled the event; leaves mouse and
+## keyboard events alone so switching back from gamepad to mouse works on click 1.
 func handle_input(event: InputEvent) -> bool:
 	if _paint == null or not ControllerManager.using_gamepad or not has_focus():
 		return false
@@ -130,7 +131,7 @@ func handle_input(event: InputEvent) -> bool:
 			get_viewport().set_input_as_handled()
 		return true
 	if not (event is InputEventJoypadButton):
-		return true
+		return false
 	var button := (event as InputEventJoypadButton).button_index
 	if button == ERASE_BUTTON:
 		if event.pressed:

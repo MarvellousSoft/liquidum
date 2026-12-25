@@ -70,6 +70,23 @@ func _on_create_new_level_pressed() -> void:
 	load_all_levels()
 
 
+func _back_logic() -> void:
+	if $SettingsScreen.active:
+		$SettingsScreen.toggle_pause()
+	else:
+		_on_back_pressed()
+
+
+func _notification(what: int) -> void:
+	if what == Node.NOTIFICATION_WM_GO_BACK_REQUEST:
+		_back_logic()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"return"):
+		_back_logic()
+
+
 func _on_back_pressed():
 	AudioManager.play_sfx("button_back")
 	TransitionManager.pop_scene()

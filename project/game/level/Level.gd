@@ -614,6 +614,8 @@ func reset_level() -> void:
 		Counters.mistake.set_count(0)
 	process_game = true
 	GridNode.enable()
+	if BrushPicker.visible:
+		BrushPicker.active = true
 	_gamepad.reset_focus_if_gamepad()
 	Settings.enable_button()
 	BackButton.disabled = false
@@ -635,6 +637,7 @@ func win() -> void:
 	GridNode.remove_all_highlights()
 	GridNode.remove_all_preview()
 	GridNode.disable()
+	BrushPicker.active = false
 	BackButton.disabled = true
 	%TutorialButton.disabled = true
 	Settings.disable_button()
@@ -1212,7 +1215,7 @@ func _on_dev_buttons_mirror_vertical():
 func _on_brush_picker_marker_button_toggled(on):
 	if on:
 		GridNode.disable()
-	else:
+	elif not game_won:
 		GridNode.enable()
 	_gamepad.reset_focus_if_gamepad()
 	%PaintManager.active = on

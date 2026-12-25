@@ -41,6 +41,8 @@ func _ready() -> void:
 	ControllerManager.device_changed.connect(_on_refresh)
 	Profile.invert_mouse_changed.connect(_on_refresh)
 	Profile.dark_mode_toggled.connect(_apply_colors)
+	if is_instance_valid(_level):
+		_level.resized.connect(_place)
 	_apply_colors(Profile.get_option("dark_mode"))
 	refresh()
 
@@ -52,6 +54,13 @@ func _exit_tree() -> void:
 		Profile.invert_mouse_changed.disconnect(_on_refresh)
 	if Profile.dark_mode_toggled.is_connected(_apply_colors):
 		Profile.dark_mode_toggled.disconnect(_apply_colors)
+	if is_instance_valid(_level) and _level.resized.is_connected(_place):
+		_level.resized.disconnect(_place)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		refresh()
 
 
 func refresh() -> void:

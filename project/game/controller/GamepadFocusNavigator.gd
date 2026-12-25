@@ -10,6 +10,7 @@ const MIN_ALONG_DISTANCE := 12.0
 
 var _host: Node
 var _backdrop: GamepadFocusBackdrop
+var _text_input: GamepadTextInput
 # Control -> the focus_mode the scene originally had, for restoring on exit.
 var _borrowed_focus: Dictionary = {}
 var reachable: Array[Control] = []
@@ -17,9 +18,10 @@ var last_focused: Control = null
 var active_modal: Node = null
 
 
-func _init(host: Node, backdrop: GamepadFocusBackdrop) -> void:
+func _init(host: Node, backdrop: GamepadFocusBackdrop, text_input: GamepadTextInput = null) -> void:
 	_host = host
 	_backdrop = backdrop
+	_text_input = text_input
 
 
 func focused_control() -> Control:
@@ -41,7 +43,7 @@ func sync_backdrop(using_gamepad: bool) -> void:
 
 func sync_if_needed(using_gamepad: bool) -> void:
 	var focused := focused_control()
-	var current_modal := _find_active_modal()
+	var current_modal := find_active_modal()
 	if current_modal != active_modal \
 		or focused == null \
 		or not is_instance_valid(focused) \
@@ -52,6 +54,7 @@ func sync_if_needed(using_gamepad: bool) -> void:
 
 
 func refresh_scope(using_gamepad: bool) -> void:
+	var prev_modal := active_modal
 	var controls: Array = []
 	var modals: Array = []
 	_walk_tree(_host.get_tree().root, 0, 1.0, null, controls, modals, false)
@@ -77,11 +80,15 @@ func refresh_scope(using_gamepad: bool) -> void:
 	for c in _borrowed_focus.keys():
 		if not is_instance_valid(c) or not seen.has(c):
 			_restore_focus_mode(c)
+	_backdrop.prune_unseen(seen)
 	reachable = next_reachable
 
 	var focused := focused_control()
 	if focused != null and reachable.has(focused):
 		last_focused = focused
+		sync_backdrop(using_gamepad)
+		return
+	if focused != null and winner == prev_modal and _is_active_text_edit(focused):
 		sync_backdrop(using_gamepad)
 		return
 	if focused != null:
@@ -109,7 +116,8 @@ func step_menu(dir: Vector2i, is_repeat: bool, using_gamepad: bool) -> void:
 		return
 	if focused is Slider and dir.x != 0:
 		var slider := focused as Slider
-		slider.value = clampf(slider.value + slider.step * dir.x, slider.min_value, slider.max_value)
+		var step := slider.step if slider.step > 0.0 else (slider.max_value - slider.min_value) * 0.05
+		slider.value = clampf(slider.value + step * dir.x, slider.min_value, slider.max_value)
 		return
 	if focused is SpinBox and dir.y != 0:
 		var sb := focused as SpinBox
@@ -192,7 +200,12 @@ func _step_tab_bar(bar: TabBar, delta: int, is_repeat: bool) -> void:
 			return
 		next_tab = posmod(next_tab, bar.tab_count)
 	bar.current_tab = next_tab
-	AudioManager.play_sfx("tab_changed")
+	if not bar.is_in_group(ControllerManager.OWN_TAB_SFX_GROUP):
+		AudioManager.play_sfx("tab_changed")
+
+
+func _is_active_text_edit(c: Control) -> bool:
+	return _text_input != null and _text_input.editing_field() == c and c.is_visible_in_tree()
 
 
 func _resolve_custom_next_focus(from: Control, side: int, is_repeat: bool) -> Control:
@@ -211,7 +224,7 @@ func _resolve_custom_next_focus(from: Control, side: int, is_repeat: bool) -> Co
 	return null
 
 
-func _find_active_modal() -> Node:
+func find_active_modal() -> Node:
 	var modals: Array = []
 	_walk_tree(_host.get_tree().root, 0, 1.0, null, [], modals, true)
 	return _pick_top_modal(modals)
@@ -226,7 +239,7 @@ func _walk_tree(
 	modals: Array,
 	modals_only: bool
 ) -> void:
-	if not modals_only and node.is_in_group(ControllerManager.SKIP_GROUP):
+	if node.is_in_group(ControllerManager.SKIP_GROUP):
 		return
 	if node is CanvasLayer:
 		var canvas := node as CanvasLayer
@@ -249,7 +262,7 @@ func _walk_tree(
 		if modals_only:
 			return
 		modal = node
-	var filter_children := not modals_only and node.has_method(&"gamepad_can_visit_child")
+	var filter_children := node.has_method(&"gamepad_can_visit_child")
 	for child in node.get_children():
 		if filter_children and not node.gamepad_can_visit_child(child):
 			continue

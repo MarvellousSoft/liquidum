@@ -103,6 +103,8 @@ func _on_edit_name_pressed() -> void:
 	%Name.hide()
 	%NameEdit.show()
 	%NameEdit.grab_focus()
+	if ControllerManager.using_gamepad or SteamManager.is_steam_deck():
+		ControllerManager.begin_text_edit(%NameEdit)
 	%EditButton.hide()
 	%UploadButton.show()
 

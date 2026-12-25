@@ -115,9 +115,22 @@ func _ready() -> void:
 	focus_mode = Control.FOCUS_NONE
 	if _base_height <= 0.0:
 		_base_height = custom_minimum_size.y if custom_minimum_size.y > 0.0 else size.y
-	ControllerManager.device_changed.connect(_on_refresh)
-	ControllerManager.glyphs_changed.connect(_on_refresh)
 	_sync_visibility()
+
+
+func _enter_tree() -> void:
+	if not ControllerManager.device_changed.is_connected(_on_refresh):
+		ControllerManager.device_changed.connect(_on_refresh)
+	if not ControllerManager.glyphs_changed.is_connected(_on_refresh):
+		ControllerManager.glyphs_changed.connect(_on_refresh)
+	_sync_visibility()
+
+
+func _exit_tree() -> void:
+	if ControllerManager.device_changed.is_connected(_on_refresh):
+		ControllerManager.device_changed.disconnect(_on_refresh)
+	if ControllerManager.glyphs_changed.is_connected(_on_refresh):
+		ControllerManager.glyphs_changed.disconnect(_on_refresh)
 
 
 func _on_refresh(_unused: Variant = null) -> void:

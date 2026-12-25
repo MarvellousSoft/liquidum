@@ -9,6 +9,11 @@ var update_handle: int = 0
 func _ready() -> void:
 	add_to_group(ControllerManager.MODAL_GROUP)
 
+
+func _input(event: InputEvent) -> void:
+	if visible and (event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"return")):
+		get_viewport().set_input_as_handled()
+
 func start() -> void:
 	update_handle = 0
 	Update.start()

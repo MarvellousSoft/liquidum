@@ -64,6 +64,9 @@ const CUSTOM_FOCUS_GROUP := &"gamepad_custom_focus"
 ## Nodes that can exclusively claim the left stick (e.g. paint cursor) while active.
 const STICK_CLAIMANT_GROUP := &"gamepad_stick_claimant"
 
+## TabBars whose owning screen already plays its own tab_changed SFX.
+const OWN_TAB_SFX_GROUP := &"gamepad_own_tab_sfx"
+
 var using_gamepad := false:
 	set(value):
 		if Global.is_mobile and value:
@@ -95,7 +98,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_toast = GamepadModeToast.new(self)
 	_text_input = GamepadTextInput.new(self)
-	_focus = GamepadFocusNavigator.new(self, GamepadFocusBackdrop.new(CUSTOM_FOCUS_GROUP))
+	_focus = GamepadFocusNavigator.new(self, GamepadFocusBackdrop.new(CUSTOM_FOCUS_GROUP), _text_input)
 	if Global.is_mobile:
 		set_process(false)
 		set_process_input(false)
@@ -166,6 +169,26 @@ func reset_focus_memory() -> void:
 	_focus.reset_memory(using_gamepad)
 
 
+func has_open_popup() -> bool:
+	var vp := get_viewport()
+	if vp == null:
+		return false
+	for sub in vp.get_embedded_subwindows():
+		if sub.visible:
+			return true
+	return false
+
+
+func has_blocking_modal(ignore_modal: Node = null) -> bool:
+	if TransitionManager.active or ConfirmationScreen.active or HintAltTextScreen.visible \
+			or GeneratingLevel.visible or UploadingToWorkshop.visible or has_open_popup():
+		return true
+	if _focus == null:
+		return false
+	var modal := _focus.find_active_modal()
+	return modal != null and modal != ignore_modal
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton:
 		_handle_joypad_button(event as InputEventJoypadButton)
@@ -224,7 +247,9 @@ func _handle_joypad_button(jb: InputEventJoypadButton) -> void:
 			_focus.step_menu(dir, false, using_gamepad)
 		elif not jb.pressed:
 			var held := _read_dpad_dir()
-			if held != _dpad_repeat.dir:
+			if held == Vector2i.ZERO:
+				_dpad_repeat.reset()
+			elif held != _dpad_repeat.dir:
 				_dpad_repeat.engage(held)
 
 
@@ -325,18 +350,8 @@ func _is_splash_scene() -> bool:
 	return sc.name == &"Splash" or sc.scene_file_path.ends_with("Splash.tscn")
 
 
-func _has_open_popup() -> bool:
-	var vp := get_viewport()
-	if vp == null:
-		return false
-	for sub in vp.get_embedded_subwindows():
-		if sub.visible:
-			return true
-	return false
-
-
 func _is_navigation_blocked() -> bool:
-	return _has_open_popup() or _text_input.is_editing()
+	return has_open_popup() or _text_input.is_editing()
 
 
 func _is_stick_claimed() -> bool:

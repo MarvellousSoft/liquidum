@@ -13,6 +13,16 @@ func _ready() -> void:
 		Cont.end_bulk_theme_override()
 		$Back.reset_size()
 
+func _notification(what: int) -> void:
+	if what == Node.NOTIFICATION_WM_GO_BACK_REQUEST:
+		_on_back_pressed()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"return"):
+		_on_back_pressed()
+
+
 func _on_back_pressed() -> void:
 	TransitionManager.pop_scene()
 

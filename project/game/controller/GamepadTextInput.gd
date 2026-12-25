@@ -21,8 +21,14 @@ func connect_steam_signals() -> void:
 	SteamManager.steam.gamepad_text_input_dismissed.connect(_on_gamepad_kb_dismissed)
 
 
+func editing_field() -> Control:
+	if _editing_field != null and not is_instance_valid(_editing_field):
+		_editing_field = null
+	return _editing_field
+
+
 func is_editing() -> bool:
-	return _editing_field != null
+	return editing_field() != null
 
 
 func is_keyboard_open() -> bool:
@@ -36,12 +42,26 @@ func should_auto_open_steam_kb() -> bool:
 
 
 func sync_focus() -> void:
-	if _editing_field != null and (not is_instance_valid(_editing_field) or not _editing_field.has_focus()):
+	if _editing_field == null:
+		return
+	if not is_instance_valid(_editing_field):
 		_editing_field = null
+		return
+	if not _editing_field.has_focus():
+		var prev := _editing_field
+		_editing_field = null
+		_disconnect_line_edit(prev)
+		_restore_spinbox_focus(prev, false)
 
 
 func reset() -> void:
+	var prev := _editing_field
 	_editing_field = null
+	if prev != null and is_instance_valid(prev):
+		_disconnect_line_edit(prev)
+		if prev is LineEdit:
+			(prev as LineEdit).unedit()
+		_restore_spinbox_focus(prev, false)
 
 
 func maybe_open_kb_for_focused(focused: Control) -> void:
@@ -131,7 +151,14 @@ func _is_editable_text_field(c: Control) -> bool:
 	return false
 
 
-func _restore_spinbox_focus(field: Control) -> void:
+func _disconnect_line_edit(field: Control) -> void:
+	if field is LineEdit:
+		var le := field as LineEdit
+		if le.text_submitted.is_connected(_on_line_edit_submitted):
+			le.text_submitted.disconnect(_on_line_edit_submitted)
+
+
+func _restore_spinbox_focus(field: Control, grab_spinbox := true) -> void:
 	if field == null or not is_instance_valid(field):
 		return
 	var parent := field.get_parent()
@@ -139,15 +166,17 @@ func _restore_spinbox_focus(field: Control) -> void:
 		var sb := parent as SpinBox
 		sb.apply()
 		field.focus_mode = Control.FOCUS_NONE
-		if _host.using_gamepad:
+		if grab_spinbox and _host.using_gamepad:
 			sb.grab_focus()
 
 
 func _end_edit() -> void:
 	var prev := _editing_field
-	if prev != null and is_instance_valid(prev) and prev is LineEdit:
-		(prev as LineEdit).unedit()
 	_editing_field = null
+	if prev != null and is_instance_valid(prev):
+		_disconnect_line_edit(prev)
+		if prev is LineEdit:
+			(prev as LineEdit).unedit()
 	_restore_spinbox_focus(prev)
 	if _steam_kb_open and SteamManager.enabled:
 		SteamManager.steam.dismissFloatingGamepadTextInput()
@@ -163,15 +192,24 @@ func _on_line_edit_submitted(_text: String) -> void:
 func _on_floating_kb_dismissed() -> void:
 	_steam_kb_open = false
 	var prev := _editing_field
-	if prev != null and is_instance_valid(prev) and prev is LineEdit:
-		(prev as LineEdit).unedit()
 	_editing_field = null
+	if prev != null and is_instance_valid(prev):
+		_disconnect_line_edit(prev)
+		if prev is LineEdit:
+			(prev as LineEdit).unedit()
 	_restore_spinbox_focus(prev)
 
 
 func _on_gamepad_kb_dismissed(submitted: bool, entered_text: String, _app_id: int) -> void:
 	_steam_kb_open = false
 	var target := _steam_kb_target
+	_steam_kb_target = null
+	var prev := _editing_field
+	_editing_field = null
+	if prev != null and is_instance_valid(prev):
+		_disconnect_line_edit(prev)
+		if prev is LineEdit:
+			(prev as LineEdit).unedit()
 	if submitted and target != null and is_instance_valid(target):
 		if target is LineEdit:
 			var le := target as LineEdit
@@ -181,6 +219,4 @@ func _on_gamepad_kb_dismissed(submitted: bool, entered_text: String, _app_id: in
 			var te := target as TextEdit
 			te.text = entered_text
 			te.text_changed.emit()
-	_steam_kb_target = null
-	_editing_field = null
-	_restore_spinbox_focus(target)
+	_restore_spinbox_focus(target if target != null else prev)

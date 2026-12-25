@@ -72,12 +72,20 @@ func on_setup_values() -> void:
 
 
 ## Mobile lays the same list out as one grid, so it is left alone.
-func handle_input(event: InputEvent) -> void:
-	if not _screen.active or Global.is_mobile:
-		return
-	if not (event is InputEventJoypadButton) or not event.pressed:
+func handle_unhandled_input(event: InputEvent) -> void:
+	if Global.is_mobile or not (event is InputEventJoypadButton) or not event.pressed:
 		return
 	var btn := (event as InputEventJoypadButton).button_index
+	var settings_node := _screen.get_node("Settings")
+	if btn == JOY_BUTTON_START:
+		var parent := _screen.get_parent()
+		var won: bool = parent != null and "game_won" in parent and bool(parent.get("game_won"))
+		if not _screen.is_disabled and not won and not ControllerManager.has_blocking_modal(settings_node):
+			_screen.toggle_pause()
+			_screen.get_viewport().set_input_as_handled()
+		return
+	if not _screen.active or ControllerManager.has_blocking_modal(settings_node):
+		return
 	if (btn == JOY_BUTTON_LEFT_SHOULDER or btn == JOY_BUTTON_RIGHT_SHOULDER) and _screen.has_node(TAB_CONTAINER_PATH):
 		var tabs := _screen.get_node(TAB_CONTAINER_PATH) as TabContainer
 		var count := tabs.get_tab_count()
@@ -133,6 +141,9 @@ func _setup_tab_glyphs() -> void:
 	if not _screen.has_node(TAB_CONTAINER_PATH):
 		return
 	var tabs := _screen.get_node(TAB_CONTAINER_PATH) as TabContainer
+	var bar := tabs.get_tab_bar()
+	if bar != null:
+		bar.add_to_group(ControllerManager.OWN_TAB_SFX_GROUP)
 	var settings_ctrl := _screen.get_node("Settings") as Control
 	_tab_prev = GamepadGlyph.create_floating("lb", TAB_GLYPH_HEIGHT)
 	settings_ctrl.add_child(_tab_prev)

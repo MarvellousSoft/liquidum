@@ -56,9 +56,9 @@ func gamepad_next_focus(from: Control, side: int, is_repeat: bool) -> Control:
 	return _gamepad.next_focus(from, side, is_repeat) if _gamepad != null else null
 
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	if _gamepad != null:
-		_gamepad.handle_input(event)
+		_gamepad.handle_unhandled_input(event)
 
 
 func update_remove_ads_button() -> void:
@@ -247,6 +247,8 @@ func _on_language_item_selected(index: int) -> void:
 	checkbox_sound(true)
 	Profile.set_option("locale", index)
 	Profile.update_translation()
+	if _gamepad != null:
+		_gamepad.sync_controls_mode()
 
 
 func _on_line_info_item_selected(index: int) -> void:

@@ -100,8 +100,6 @@ func _process(dt):
 		Global.alpha_fade_node(dt, %BackExtra, not %ExtraLevelHub.level_focused, 4.0, true)
 
 func _unhandled_input(event):
-	if _gamepad_nav != null and _gamepad_nav.handle_unhandled_input(event):
-		return
 	if event.is_action_pressed(&"return"):
 		_back_logic()
 

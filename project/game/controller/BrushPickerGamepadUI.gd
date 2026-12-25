@@ -126,7 +126,7 @@ func get_ordered_focusables() -> Array[Control]:
 
 
 func get_focus_target() -> Control:
-	if not _picker.visible:
+	if not _picker.visible or not _picker.editor_mode:
 		return null
 	if _picker.marker_mode_active:
 		var mc := _picker.get_node_or_null("%MarkerColor") as Control

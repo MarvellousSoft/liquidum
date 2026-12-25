@@ -107,6 +107,8 @@ func on_corners() -> bool:
 func owns_input() -> bool:
 	if not ControllerManager.using_gamepad or _view.disabled or not _view.has_focus():
 		return false
+	if ControllerManager.has_blocking_modal():
+		return false
 	return placed
 
 

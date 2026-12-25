@@ -59,20 +59,15 @@ func handle_unhandled_input(event: InputEvent) -> bool:
 
 	if event is InputEventJoypadButton and event.pressed:
 		var btn := (event as InputEventJoypadButton).button_index
-		if btn == JOY_BUTTON_START and not _level.game_won and not _level.Settings.is_disabled \
-				and not tutorial_active and not ConfirmationScreen.active:
-			_level.Settings.toggle_pause()
-			_level.accept_event()
-			return true
 		if btn == GamepadGridCursor.PREVIEW_TOGGLE_BUTTON and ControllerManager.using_gamepad \
-				and not _level.game_won and not _level.Settings.active and not tutorial_active \
-				and not ConfirmationScreen.active and not paint_active:
+				and not _level.game_won and not paint_active \
+				and not ControllerManager.has_blocking_modal():
 			_level.GridNode.toggle_gamepad_preview()
 			_level.accept_event()
 			return true
 		if btn == JOY_BUTTON_LEFT_STICK and ControllerManager.using_gamepad \
-				and not _level.game_won and not _level.Settings.active and not tutorial_active \
-				and not paint_active:
+				and not _level.game_won and not paint_active \
+				and not ControllerManager.has_blocking_modal():
 			_toggle_grid_toolbar_focus()
 			_level.accept_event()
 			return true
@@ -80,6 +75,8 @@ func handle_unhandled_input(event: InputEvent) -> bool:
 	if event.is_action_pressed(&"return"):
 		if _level.Settings.active or tutorial_active:
 			return false
+		if ControllerManager.has_blocking_modal():
+			return true
 		if ControllerManager.using_gamepad and paint_active and paint.gamepad_cursor != null \
 				and not paint.gamepad_cursor.has_focus():
 			ControllerManager.refresh_focus_scope()
