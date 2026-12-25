@@ -584,6 +584,10 @@ func _on_custom_seed_button_pressed() -> void:
 	AudioManager.play_sfx("button_pressed")
 	$CustomSeedButton.visible = false
 	$Seed.visible = true
+	if ControllerManager.using_gamepad or SteamManager.is_steam_deck():
+		ControllerManager.refresh_focus_scope()
+		$Seed.grab_focus()
+		ControllerManager.begin_text_edit($Seed)
 
 
 func _on_dark_mode_changed(is_dark : bool):

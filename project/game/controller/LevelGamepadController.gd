@@ -113,6 +113,8 @@ func get_active_grid() -> Control:
 
 
 func next_focus(from: Control, side: int, is_repeat: bool) -> Control:
+	if _level.game_won:
+		return null
 	var paint := _level.get_node_or_null("%PaintManager")
 	var paint_cursor: Control = paint.gamepad_cursor if paint != null else null
 	var on_canvas: bool = from == _level.GridNode or (paint_cursor != null and from == paint_cursor)

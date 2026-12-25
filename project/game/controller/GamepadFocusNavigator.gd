@@ -127,7 +127,7 @@ func step_menu(dir: Vector2i, is_repeat: bool, using_gamepad: bool) -> void:
 			AudioManager.play_sfx("button_hover")
 		return
 	if focused is TabBar and dir.x != 0:
-		_step_tab_bar(focused as TabBar, dir.x, is_repeat)
+		_step_tab_bar(focused as TabBar, dir.x, is_repeat, using_gamepad)
 		return
 	if focused is ScrollContainer and dir.y != 0:
 		if GamepadNav.scroll_vertical_by(focused as ScrollContainer, dir.y * DPAD_SCROLL_STEP):
@@ -191,14 +191,26 @@ func dispose() -> void:
 	_backdrop.dispose()
 
 
-func _step_tab_bar(bar: TabBar, delta: int, is_repeat: bool) -> void:
-	if bar.tab_count <= 0:
+func _step_tab_bar(bar: TabBar, delta: int, is_repeat: bool, using_gamepad: bool) -> void:
+	var visible_tabs: Array[int] = []
+	for i in bar.tab_count:
+		if not bar.is_tab_hidden(i) and not bar.is_tab_disabled(i):
+			visible_tabs.append(i)
+	var side := SIDE_LEFT if delta < 0 else SIDE_RIGHT
+	if visible_tabs.is_empty():
+		move_focus_in_direction(bar, side, is_repeat, using_gamepad)
 		return
-	var next_tab := bar.current_tab + delta
-	if next_tab < 0 or next_tab >= bar.tab_count:
-		if is_repeat:
+	var pos := visible_tabs.find(bar.current_tab)
+	var next_pos := pos + delta if pos != -1 else (0 if delta > 0 else visible_tabs.size() - 1)
+	if next_pos < 0 or next_pos >= visible_tabs.size():
+		if move_focus_in_direction(bar, side, is_repeat, using_gamepad):
 			return
-		next_tab = posmod(next_tab, bar.tab_count)
+		if is_repeat or visible_tabs.size() <= 1:
+			return
+		next_pos = posmod(next_pos, visible_tabs.size())
+	var next_tab := visible_tabs[next_pos]
+	if next_tab == bar.current_tab:
+		return
 	bar.current_tab = next_tab
 	if not bar.is_in_group(ControllerManager.OWN_TAB_SFX_GROUP):
 		AudioManager.play_sfx("tab_changed")

@@ -276,6 +276,8 @@ func setup_cell_corners() -> void:
 		disable_wall_editor()
 	else:
 		enable_wall_editor()
+	if gamepad_cursor != null:
+		gamepad_cursor.on_corners_rebuilt()
 
 
 func enable() -> void:

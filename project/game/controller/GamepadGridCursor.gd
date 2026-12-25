@@ -151,6 +151,11 @@ func on_brush_mode_changed() -> void:
 		refresh_preview()
 
 
+func on_corners_rebuilt() -> void:
+	if placed and on_corners():
+		place()
+
+
 func on_focus_entered() -> void:
 	place()
 
